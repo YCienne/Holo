@@ -1,0 +1,20 @@
+# Local Claude Code state — machine-specific, never shared
+.claude/
+
+# Secrets — only .env.example with placeholders belongs in the repo
+.env
+.env.local
+.env.*.local
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+
+# Safety net: web/ and server/ carry their own, stack-specific .gitignore
+node_modules/
+__pycache__/
+*.pyc
