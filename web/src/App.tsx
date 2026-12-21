@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { useCamera } from './media'
-import { usePoseLandmarker } from './tracking'
+import { usePoseFrame } from './tracking'
 import './App.css'
 
 function App() {
   const { stream, status, error } = useCamera()
   const videoRef = useRef<HTMLVideoElement>(null)
-  const tracking = usePoseLandmarker(videoRef, status === 'ready')
+  const tracking = usePoseFrame(videoRef, status === 'ready')
 
   useEffect(() => {
     const video = videoRef.current

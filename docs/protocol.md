@@ -181,8 +181,10 @@ The sender is hanging up on purpose, so the receiver ends the call instead of tr
 
 These need a decision before the code that depends on them is written.
 
-1. **`pose` fields:** are the names and nesting of `head`, `face` and `joints` right, and which
-   joints are sent? `PoseFrame` does not exist yet.
+1. **`pose` fields:** are the names and nesting of `head`, `face` and `joints` right? `joints`
+   now sends `nose`, `leftShoulder`, `rightShoulder`, `leftElbow`, `rightElbow`, `leftWrist`,
+   `rightWrist`, `leftHip`, `rightHip`, `leftKnee`, `rightKnee`, `leftAnkle` and `rightAnkle`
+   (`web/src/shared/poseFrame.ts`) — fingers and legs-when-not-visible are not yet handled.
 2. **`pose` size:** all 52 blendshapes as named JSON is a few kilobytes per frame at 30 a second.
    Is that acceptable, or should values be rounded, sent as arrays or packed as binary?
 3. **`seq` restart:** does `seq` keep counting after hologram off and on, or after reconnecting?

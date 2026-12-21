@@ -28,7 +28,7 @@ Check: `cd web && npm run lint && npm run test -- --run`
 - [x] 1. Set up `web/` with Vite, React, TypeScript, ESLint, Prettier and Vitest, with one passing placeholder test.
 - [x] 2. `media`: open the webcam and show my camera on screen (for development only).
 - [x] 3. `tracking`: run Pose Landmarker on each frame and log the world landmarks.
-- [ ] 4. `tracking`: add Face Landmarker with blendshapes and head pose; produce one `PoseFrame` type.
+- [x] 4. `tracking`: add Face Landmarker with blendshapes and head pose; produce one `PoseFrame` type.
 - [ ] 5. `avatar`: load a test VRM avatar in a React Three Fiber scene. (review)
 - [ ] 6. `avatar`: drive the avatar's head and face from the `PoseFrame` (head pose and blendshapes mapped to VRM expressions). (review)
 - [ ] 7. `avatar`: write the retargeting for the spine, neck and arms (see Retargeting rules in CLAUDE.md), add smoothing, and hide joints with low visibility. (review)

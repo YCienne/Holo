@@ -1,0 +1,114 @@
+import { useEffect, useState } from 'react'
+import type { RefObject } from 'react'
+import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
+import type { PoseFrame } from '../shared'
+import { buildPoseFrame } from './poseFrame'
+
+export type PoseTrackingStatus = 'loading' | 'tracking' | 'error'
+
+export interface PoseTrackingState {
+  status: PoseTrackingStatus
+  frame: PoseFrame | null
+  error: string | null
+}
+
+// The WASM runtime and both model files are self-hosted (see web/public/wasm
+// and web/public/models) rather than fetched from Google's CDN at startup.
+const WASM_BASE_PATH = '/wasm'
+const POSE_MODEL_ASSET_PATH = '/models/pose_landmarker_lite.task'
+const FACE_MODEL_ASSET_PATH = '/models/face_landmarker.task'
+
+// Detection runs on every video frame, but logging every frame would flood
+// the console. This just throttles what we print, not the tracking itself.
+const LOG_INTERVAL_MS = 500
+
+export function usePoseFrame(
+  videoRef: RefObject<HTMLVideoElement | null>,
+  enabled: boolean,
+): PoseTrackingState {
+  const [status, setStatus] = useState<PoseTrackingStatus>('loading')
+  const [frame, setFrame] = useState<PoseFrame | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!enabled) return
+
+    let cancelled = false
+    let animationFrameId = 0
+    let lastVideoTime = -1
+    let lastLogTime = 0
+    let seq = 0
+    let poseLandmarker: PoseLandmarker | null = null
+    let faceLandmarker: FaceLandmarker | null = null
+
+    function detectFrame() {
+      const video = videoRef.current
+      if (
+        video &&
+        poseLandmarker &&
+        faceLandmarker &&
+        video.readyState >= 2 &&
+        video.currentTime !== lastVideoTime
+      ) {
+        lastVideoTime = video.currentTime
+        const now = performance.now()
+        // Both detectors run against the same video frame in this tick, so
+        // the body pose and head/face data they return line up in time.
+        const poseResult = poseLandmarker.detectForVideo(video, now)
+        const faceResult = faceLandmarker.detectForVideo(video, now)
+        const poseFrame = buildPoseFrame(seq, now, poseResult, faceResult)
+        seq += 1
+        setFrame(poseFrame)
+
+        if (now - lastLogTime > LOG_INTERVAL_MS) {
+          lastLogTime = now
+          console.log('[tracking] pose frame', poseFrame)
+        }
+      }
+      animationFrameId = requestAnimationFrame(detectFrame)
+    }
+
+    async function start() {
+      const vision = await FilesetResolver.forVisionTasks(WASM_BASE_PATH)
+      const [createdPose, createdFace] = await Promise.all([
+        PoseLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: POSE_MODEL_ASSET_PATH, delegate: 'GPU' },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        }),
+        FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: FACE_MODEL_ASSET_PATH, delegate: 'GPU' },
+          runningMode: 'VIDEO',
+          numFaces: 1,
+          outputFaceBlendshapes: true,
+          outputFacialTransformationMatrixes: true,
+        }),
+      ])
+
+      if (cancelled) {
+        createdPose.close()
+        createdFace.close()
+        return
+      }
+      poseLandmarker = createdPose
+      faceLandmarker = createdFace
+      setStatus('tracking')
+      detectFrame()
+    }
+
+    start().catch((trackingError: unknown) => {
+      if (cancelled) return
+      setError(trackingError instanceof Error ? trackingError.message : 'Could not start tracking')
+      setStatus('error')
+    })
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(animationFrameId)
+      poseLandmarker?.close()
+      faceLandmarker?.close()
+    }
+  }, [enabled, videoRef])
+
+  return { status, frame, error }
+}

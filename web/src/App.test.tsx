@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
+import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
 import App from './App.tsx'
 
 vi.mock('@mediapipe/tasks-vision', () => ({
   FilesetResolver: { forVisionTasks: vi.fn() },
   PoseLandmarker: { createFromOptions: vi.fn() },
+  FaceLandmarker: { createFromOptions: vi.fn() },
 }))
 
 function stubGetUserMedia(getUserMedia: typeof navigator.mediaDevices.getUserMedia) {
@@ -61,9 +62,13 @@ describe('App', () => {
       wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
     })
     vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({
-      detectForVideo: vi.fn().mockReturnValue({ landmarks: [[]] }),
+      detectForVideo: vi.fn().mockReturnValue({ worldLandmarks: [[]] }),
       close: vi.fn(),
     } as unknown as PoseLandmarker)
+    vi.mocked(FaceLandmarker.createFromOptions).mockResolvedValue({
+      detectForVideo: vi.fn().mockReturnValue({ faceBlendshapes: [], facialTransformationMatrixes: [] }),
+      close: vi.fn(),
+    } as unknown as FaceLandmarker)
 
     render(<App />)
 
