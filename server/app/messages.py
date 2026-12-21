@@ -34,12 +34,31 @@ class ErrorMessage(BaseModel):
     message: str
 
 
-# Messages the server accepts from a client. Extended in a later task with
-# offer, answer and ice-candidate.
-ClientMessage = JoinMessage
+class OfferMessage(BaseModel):
+    type: Literal["offer"]
+    sdp: str
 
-_CLIENT_MESSAGE_TYPES: dict[str, type[ClientMessage]] = {
+
+class AnswerMessage(BaseModel):
+    type: Literal["answer"]
+    sdp: str
+
+
+class IceCandidateMessage(BaseModel):
+    type: Literal["ice-candidate"]
+    # The browser's RTCIceCandidate.toJSON() shape, passed through
+    # unchanged -- not worth re-declaring its optional fields here.
+    candidate: dict[str, object]
+
+
+# Messages the server accepts from a client.
+ClientMessage = JoinMessage | OfferMessage | AnswerMessage | IceCandidateMessage
+
+_CLIENT_MESSAGE_TYPES: dict[str, type[BaseModel]] = {
     "join": JoinMessage,
+    "offer": OfferMessage,
+    "answer": AnswerMessage,
+    "ice-candidate": IceCandidateMessage,
 }
 
 

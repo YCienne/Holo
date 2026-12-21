@@ -72,6 +72,11 @@ async def websocket_endpoint(websocket: WebSocket, code: str) -> None:
             message = parse_client_message(raw)
             if message is None:
                 await _send_error(websocket, "invalid-message", "Unknown or malformed message")
+                continue
+            if isinstance(message, JoinMessage):
+                continue  # already joined; nothing to do
+            # offer, answer and ice-candidate are passed through unchanged.
+            await room.broadcast_except(websocket, message.model_dump())
     except WebSocketDisconnect:
         pass
     finally:
