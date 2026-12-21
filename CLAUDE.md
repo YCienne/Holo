@@ -148,6 +148,7 @@ Measure frame rate and delay instead of guessing, and report the numbers to me.
 - One branch per task, named like `phase1/tracking-pose-landmarker`.
 - Small commits with clear messages in the form `area: what changed`, for example `tracking: add face blendshapes to PoseFrame`.
 - Never commit `.env` files, test avatars with unclear licences, or build output.
+- No AI attribution anywhere: commit messages, PR descriptions, and code comments must never include `Co-Authored-By: Claude`, "Generated with Claude Code", or similar lines. I am the only author and contributor on this repo.
 
 ## Commands
 
