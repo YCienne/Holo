@@ -1,8 +1,20 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 
+from app.messages import (
+    ErrorMessage,
+    JoinMessage,
+    PeerJoinedMessage,
+    PeerLeftMessage,
+    RoomFullMessage,
+    parse_client_message,
+)
 from app.rooms import RoomResponse, rooms
 
 app = FastAPI(title="Holo signalling server")
+
+
+async def _send_error(websocket: WebSocket, code: str, message: str) -> None:
+    await websocket.send_json(ErrorMessage(code=code, message=message).model_dump())
 
 
 @app.get("/health")
@@ -22,3 +34,46 @@ async def get_room(code: str) -> RoomResponse:
     if room is None:
         raise HTTPException(status_code=404, detail="Room not found")
     return RoomResponse(code=room.code)
+
+
+@app.websocket("/ws/{code}")
+async def websocket_endpoint(websocket: WebSocket, code: str) -> None:
+    room = rooms.get(code)
+    if room is None:
+        await websocket.accept()
+        await _send_error(websocket, "room-not-found", f"No room with code {code}")
+        await websocket.close()
+        return
+
+    await websocket.accept()
+
+    try:
+        raw = await websocket.receive_text()
+    except WebSocketDisconnect:
+        return
+
+    join_message = parse_client_message(raw)
+    if not isinstance(join_message, JoinMessage):
+        await _send_error(websocket, "invalid-message", "Expected a join message")
+        await websocket.close()
+        return
+
+    if room.is_full:
+        await websocket.send_json(RoomFullMessage().model_dump())
+        await websocket.close()
+        return
+
+    room.add(websocket)
+    await room.broadcast_except(websocket, PeerJoinedMessage().model_dump())
+
+    try:
+        while True:
+            raw = await websocket.receive_text()
+            message = parse_client_message(raw)
+            if message is None:
+                await _send_error(websocket, "invalid-message", "Unknown or malformed message")
+    except WebSocketDisconnect:
+        pass
+    finally:
+        room.remove(websocket)
+        await room.broadcast_except(websocket, PeerLeftMessage().model_dump())

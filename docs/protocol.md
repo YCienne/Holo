@@ -28,10 +28,23 @@ Every message is one JSON object with a `type` field. Receivers validate each me
 | `quality`       | `control` channel  | peer to peer               |
 | `bye`           | `control` channel  | peer to peer               |
 
+## HTTP endpoints
+
+| Endpoint          | Method | Purpose                                              |
+| ----------------- | ------ | ----------------------------------------------------- |
+| `/health`         | GET    | Liveness check.                                        |
+| `/rooms`          | POST   | Creates a room, returns `{ "code": "AB3XQZ" }`.         |
+| `/rooms/{code}`   | GET    | Looks up a room; 404 if it does not exist.              |
+
+Room codes are 6 characters from an alphabet with no `0`/`O` or `1`/`I`/`L`, so a shared code is
+never ambiguous when read aloud or typed. Rooms live only in memory and vanish when the server
+restarts (no call data is ever stored, per CLAUDE.md).
+
 ## WebSocket (signalling)
 
 The client connects to `/ws/{code}`, so the room code is in the URL and not repeated in messages.
-A room holds two people.
+A room holds two people. The client is expected to `POST /rooms` (or already know a code) before
+connecting; connecting with an unknown code gets an `error` with code `room-not-found`.
 
 ### `join`
 
@@ -191,6 +204,13 @@ These need a decision before the code that depends on them is written.
    If it restarts, the receiver must reset, or it will drop every new frame.
 4. **`quality` meaning:** does it report what the sender is now sending, or ask the other side to
    send less?
-5. **Who offers:** is the `peer-joined` receiver the right choice?
-6. **`error` codes and size limits:** which codes exist, and what is the largest message the server
-   accepts?
+5. ~~**Who offers:** is the `peer-joined` receiver the right choice?~~ **Settled:** yes. Whoever
+   receives `peer-joined` creates the offer (`server/app/main.py`'s websocket endpoint only sends
+   `peer-joined` to the peer already in the room, never to the one who just joined).
+6. ~~**`error` codes and size limits:** which codes exist, and what is the largest message the
+   server accepts?~~ **Settled for the signalling WebSocket:** the server drops (and logs) any
+   message over 16 KiB (`server/app/messages.py`'s `MAX_MESSAGE_SIZE`), replying with the same
+   `invalid-message` error as any other unknown or malformed message, and uses these `error`
+   codes: `room-not-found` (the `/ws/{code}` code doesn't exist), `invalid-message` (the first
+   message after connecting wasn't `join`, or a later message was unknown, malformed or
+   oversized). More codes may be added as later tasks need them.

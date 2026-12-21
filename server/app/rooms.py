@@ -1,6 +1,7 @@
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from fastapi import WebSocket
 from pydantic import BaseModel
 
 # Characters that are easy to read aloud and type: no 0/O, 1/I/L, so a
@@ -8,10 +9,32 @@ from pydantic import BaseModel
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 _CODE_LENGTH = 6
 
+# A room holds exactly two people (CLAUDE.md: "A room holds two people").
+MAX_CONNECTIONS = 2
+
 
 @dataclass
 class Room:
     code: str
+    connections: list[WebSocket] = field(default_factory=list)
+
+    @property
+    def is_full(self) -> bool:
+        return len(self.connections) >= MAX_CONNECTIONS
+
+    def add(self, websocket: WebSocket) -> None:
+        self.connections.append(websocket)
+
+    def remove(self, websocket: WebSocket) -> None:
+        if websocket in self.connections:
+            self.connections.remove(websocket)
+
+    def others(self, websocket: WebSocket) -> list[WebSocket]:
+        return [connection for connection in self.connections if connection is not websocket]
+
+    async def broadcast_except(self, sender: WebSocket, message: dict[str, object]) -> None:
+        for connection in self.others(sender):
+            await connection.send_json(message)
 
 
 class RoomStore:
