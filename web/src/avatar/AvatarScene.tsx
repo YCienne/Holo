@@ -1,6 +1,8 @@
+import { useMemo } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { VRM } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
+import { createBodyDriver } from './bodyDriver'
 import { applyFaceFrame } from './faceDriver'
 import { useVrm } from './useVrm'
 
@@ -20,13 +22,17 @@ function CameraTarget() {
 }
 
 function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
+  // The body driver holds per-bone smoothing state, so it must stay the
+  // same instance across frames for one VRM (a fresh one per VRM load).
+  const bodyDriver = useMemo(() => createBodyDriver(), [])
+
   // Pose data is applied before vrm.update(delta), which propagates the
   // normalized bone rotations we set to the raw skeleton and advances
-  // spring bones / look-at. Our placeholder rig uses neither yet, but
-  // later tasks will.
+  // spring bones / look-at.
   useFrame((_state, delta) => {
     if (poseFrame) {
       applyFaceFrame(vrm, poseFrame)
+      bodyDriver.update(vrm, poseFrame)
     }
     vrm.update(delta)
   })
