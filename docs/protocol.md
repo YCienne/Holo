@@ -1,0 +1,194 @@
+# Holo protocol
+
+> **Status: draft, not yet checked against the design doc.**
+> This was written from `CLAUDE.md` alone because the
+> [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi) could not be read at the time.
+>
+> - **Settled** (from `CLAUDE.md`): message names, which channel carries each one, and the rules.
+> - **Proposed** (needs approval): every field other than `type`, `seq`, `t` and the hologram
+>   on/off state, and every item under [Open questions](#open-questions).
+
+Every message is one JSON object with a `type` field. Receivers validate each message and drop
+(and log) anything unknown or malformed.
+
+## Overview
+
+| Message         | Transport         | Direction                   |
+| --------------- | ----------------- | --------------------------- |
+| `join`          | WebSocket         | client to server            |
+| `peer-joined`   | WebSocket         | server to client            |
+| `peer-left`     | WebSocket         | server to client            |
+| `offer`         | WebSocket         | client to server to client  |
+| `answer`        | WebSocket         | client to server to client  |
+| `ice-candidate` | WebSocket         | client to server to client  |
+| `room-full`     | WebSocket         | server to client            |
+| `error`         | WebSocket         | server to client            |
+| `pose`          | `movement` channel | peer to peer               |
+| `hologram`      | `control` channel  | peer to peer               |
+| `quality`       | `control` channel  | peer to peer               |
+| `bye`           | `control` channel  | peer to peer               |
+
+## WebSocket (signalling)
+
+The client connects to `/ws/{code}`, so the room code is in the URL and not repeated in messages.
+A room holds two people.
+
+### `join`
+
+Asks to enter the room.
+
+```json
+{ "type": "join" }
+```
+
+### `peer-joined`
+
+Tells the person already in the room that the other one has arrived. Proposed: whoever receives
+this creates the offer, so the two sides never both offer at once.
+
+```json
+{ "type": "peer-joined" }
+```
+
+### `peer-left`
+
+The other person disconnected from the signalling server.
+
+```json
+{ "type": "peer-left" }
+```
+
+### `offer` and `answer`
+
+The WebRTC session descriptions. Each side describes the media and data channels it supports: one
+sends an offer, the other replies with an answer. The server passes both through unchanged.
+The description carries audio and data channels only, never video.
+
+The `sdp` strings below are shortened.
+
+```json
+{ "type": "offer", "sdp": "v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\n..." }
+```
+
+```json
+{ "type": "answer", "sdp": "v=0\r\no=- 8167112938442118452 2 IN IP4 127.0.0.1\r\n..." }
+```
+
+### `ice-candidate`
+
+One network address at which a peer might be reachable. Candidates are sent as the browser finds
+them, so there are several per call. Passed through unchanged. `candidate` has the shape of the
+browser's `RTCIceCandidate.toJSON()`.
+
+```json
+{
+  "type": "ice-candidate",
+  "candidate": {
+    "candidate": "candidate:842163049 1 udp 1677729535 203.0.113.7 46154 typ srflx raddr 0.0.0.0 rport 0",
+    "sdpMid": "0",
+    "sdpMLineIndex": 0,
+    "usernameFragment": "EsAw"
+  }
+}
+```
+
+### `room-full`
+
+Sent to a third person who tries to join.
+
+```json
+{ "type": "room-full" }
+```
+
+### `error`
+
+`code` is for the program, `message` is for logs.
+
+```json
+{ "type": "error", "code": "invalid-message", "message": "Unknown message type" }
+```
+
+## Data channel `movement`
+
+Created with `ordered: false` and `maxRetransmits: 0`: a late frame is useless, so lost frames are
+skipped and never resent. Carries `pose` only.
+
+### `pose`
+
+About 30 a second normally, 15 when Reduced.
+
+- `seq` increases by 1 per frame. The receiver drops any frame older than the last one it applied.
+- `t` is the sender's capture time in milliseconds. The two computers' clocks are not synchronised,
+  so `t` alone does not give the one-way delay.
+- `joints` holds MediaPipe **world** landmarks: metres, origin at the hips. A joint with
+  `visibility` below 0.5 is hidden on the receiver, not guessed.
+- `head` is the head rotation as a quaternion `[x, y, z, w]`.
+- `face` maps blendshape names to scores from 0 to 1.
+
+The example shows only some joints and blendshapes.
+
+```json
+{
+  "type": "pose",
+  "seq": 1042,
+  "t": 34733.4,
+  "head": [0.02, -0.11, 0.0, 0.994],
+  "face": { "jawOpen": 0.41, "eyeBlinkLeft": 0.03, "eyeBlinkRight": 0.04 },
+  "joints": {
+    "leftShoulder": { "x": 0.17, "y": -0.45, "z": -0.08, "visibility": 0.99 },
+    "rightShoulder": { "x": -0.17, "y": -0.45, "z": -0.07, "visibility": 0.99 },
+    "leftElbow": { "x": 0.29, "y": -0.22, "z": -0.05, "visibility": 0.93 },
+    "leftWrist": { "x": 0.33, "y": -0.02, "z": -0.14, "visibility": 0.31 }
+  }
+}
+```
+
+## Data channel `control`
+
+Ordered and reliable.
+
+### `hologram`
+
+Sent with `"off"` only **after** the sender has stopped tracking and stopped sending `pose` frames.
+The receiver then shows "Hologram paused" and plays the idle loop.
+
+```json
+{ "type": "hologram", "state": "off" }
+```
+
+```json
+{ "type": "hologram", "state": "on" }
+```
+
+### `quality`
+
+The current step of the weak network ladder. Proposed levels: `normal`, `reduced`, `frozen`.
+Reconnecting and Ended are left out because the channel may not work in those states.
+
+```json
+{ "type": "quality", "level": "reduced" }
+```
+
+### `bye`
+
+The sender is hanging up on purpose, so the receiver ends the call instead of trying to reconnect.
+
+```json
+{ "type": "bye" }
+```
+
+## Open questions
+
+These need a decision before the code that depends on them is written.
+
+1. **`pose` fields:** are the names and nesting of `head`, `face` and `joints` right, and which
+   joints are sent? `PoseFrame` does not exist yet.
+2. **`pose` size:** all 52 blendshapes as named JSON is a few kilobytes per frame at 30 a second.
+   Is that acceptable, or should values be rounded, sent as arrays or packed as binary?
+3. **`seq` restart:** does `seq` keep counting after hologram off and on, or after reconnecting?
+   If it restarts, the receiver must reset, or it will drop every new frame.
+4. **`quality` meaning:** does it report what the sender is now sending, or ask the other side to
+   send less?
+5. **Who offers:** is the `peer-joined` receiver the right choice?
+6. **`error` codes and size limits:** which codes exist, and what is the largest message the server
+   accepts?
