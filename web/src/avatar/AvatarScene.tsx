@@ -1,0 +1,55 @@
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import type { VRM } from '@pixiv/three-vrm'
+import type { PoseFrame } from '../shared'
+import { applyFaceFrame } from './faceDriver'
+import { useVrm } from './useVrm'
+
+const AVATAR_URL = '/avatars/test.vrm'
+
+// Roughly the vertical centre of the test rig (hips at 0.9m, head top
+// around 1.6m), so the default camera frames the whole figure instead of
+// aiming at the ground (R3F's camera otherwise looks at the world origin).
+const AVATAR_CENTER: [number, number, number] = [0, 0.85, 0]
+
+function CameraTarget() {
+  const { camera } = useThree()
+  useFrame(() => {
+    camera.lookAt(...AVATAR_CENTER)
+  })
+  return null
+}
+
+function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
+  // Pose data is applied before vrm.update(delta), which propagates the
+  // normalized bone rotations we set to the raw skeleton and advances
+  // spring bones / look-at. Our placeholder rig uses neither yet, but
+  // later tasks will.
+  useFrame((_state, delta) => {
+    if (poseFrame) {
+      applyFaceFrame(vrm, poseFrame)
+    }
+    vrm.update(delta)
+  })
+  return <primitive object={vrm.scene} />
+}
+
+export interface AvatarSceneProps {
+  poseFrame?: PoseFrame | null
+}
+
+export function AvatarScene({ poseFrame = null }: AvatarSceneProps) {
+  const { status, vrm, error } = useVrm(AVATAR_URL)
+
+  return (
+    <div className="avatar-scene">
+      <p>Avatar status: {status}</p>
+      {error && <p className="avatar-scene__error">Avatar error: {error}</p>}
+      <Canvas className="avatar-scene__canvas" camera={{ position: [0, 0.95, 2.4], fov: 35 }}>
+        <ambientLight intensity={0.6} />
+        <directionalLight position={[1, 2, 2]} intensity={1} />
+        <CameraTarget />
+        {vrm && <Avatar vrm={vrm} poseFrame={poseFrame} />}
+      </Canvas>
+    </div>
+  )
+}

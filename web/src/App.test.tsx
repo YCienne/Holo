@@ -9,6 +9,13 @@ vi.mock('@mediapipe/tasks-vision', () => ({
   FaceLandmarker: { createFromOptions: vi.fn() },
 }))
 
+// The avatar scene needs a real WebGL context (via react-three-fiber's
+// Canvas), which jsdom does not provide. App's own tests are about the
+// camera/tracking wiring, not avatar rendering, so stub it out here.
+vi.mock('./avatar', () => ({
+  AvatarScene: () => null,
+}))
+
 function stubGetUserMedia(getUserMedia: typeof navigator.mediaDevices.getUserMedia) {
   Object.defineProperty(navigator, 'mediaDevices', {
     value: { getUserMedia },

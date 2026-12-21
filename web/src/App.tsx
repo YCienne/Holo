@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { AvatarScene } from './avatar'
 import { useCamera } from './media'
 import { usePoseFrame } from './tracking'
 import './App.css'
@@ -24,6 +25,7 @@ function App() {
       {tracking.error && <p className="camera-preview__error">Tracking error: {tracking.error}</p>}
       {/* Mirrored like a selfie camera, per the self-preview behaviour target. */}
       <video ref={videoRef} className="camera-preview__video" autoPlay playsInline muted />
+      <AvatarScene poseFrame={tracking.frame} />
     </main>
   )
 }

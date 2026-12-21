@@ -17,3 +17,22 @@
 .camera-preview__error {
   color: #c0392b;
 }
+
+.avatar-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar-scene__canvas {
+  width: 360px;
+  height: 480px;
+  max-width: 100%;
+  border-radius: 12px;
+  background: #1a1a1a;
+}
+
+.avatar-scene__error {
+  color: #c0392b;
+}
