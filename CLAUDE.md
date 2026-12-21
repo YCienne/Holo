@@ -118,6 +118,17 @@ The full list of messages lives in `docs/protocol.md`. Summary:
 - A joint with visibility below 0.5 is hidden on the receiver, not guessed.
 - Never change a message's shape without updating `docs/protocol.md`, both sides of the code, and the tests in the same change.
 
+## Retargeting rules
+ 
+We write our own retargeting from MediaPipe to VRM. I've decided against Kalidokit because it's unmaintained and built for the older MediaPipe API, and I want every step of this code to be clear and testable.
+ 
+- **Body:** use MediaPipe's world landmarks (metres, centred on the hips), not screen landmarks. For each bone, take the direction between its two joints and the bone's direction in the avatar's T-pose, then use `Quaternion.setFromUnitVectors` to get the rotation between them.
+- **Parent first:** a bone's rotation is relative to its parent. Walk each chain from the root (spine, upper arm, forearm) and remove the parent's world rotation before setting the child's local rotation.
+- **Phase 1 bones:** spine, neck, head, upper arms, forearms; legs only when visible. Fingers come later.
+- **Face:** no retargeting. Map the 52 blendshape scores directly onto matching VRM expressions, and drive the head from MediaPipe's head pose.
+- **Smoothing:** slerp each bone part of the way towards its target every frame so the avatar doesn't jitter. Make the smoothing factor a named constant.
+- Keep the retargeting maths in plain functions with unit tests (for example: a straight arm gives no elbow bend; a 90-degree bend gives a 90-degree rotation).
+
 ## Non-negotiable rules
 
 1. **Camera video never leaves the device.** Only movement data and audio are sent. Never add a video track to the peer connection.
@@ -176,7 +187,7 @@ Work through these one at a time, planning each with me before you start and wal
 3. `tracking`: run Pose Landmarker on each frame and log the joint positions.
 4. `tracking`: add Face Landmarker with blendshapes; produce one `PoseFrame` type.
 5. `avatar`: load a test VRM avatar in a React Three Fiber scene.
-6. `avatar`: drive the avatar's head and face from the `PoseFrame`.
-7. `avatar`: drive the arms and upper body; hide joints with low visibility.
+6. `avatar`: drive the avatar's head and face from the `PoseFrame` (head pose and blendshapes mapped to VRM expressions).
+7. `avatar`: write the retargeting for the spine, neck and arms (see Retargeting rules), add smoothing, and hide joints with low visibility.
 8. `call-ui`: show the mirrored self-preview in a corner and an on-screen frame-rate counter.
 9. Measure the frame rate on my PC and report it against the phase 1 gate.
