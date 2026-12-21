@@ -1,4 +1,5 @@
 .camera-preview {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6,16 +7,36 @@
   padding: 24px;
 }
 
-.camera-preview__video {
-  width: 480px;
-  max-width: 100%;
-  border-radius: 12px;
+.camera-preview__error {
+  color: #c0392b;
+}
+
+.self-preview {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  width: 160px;
+}
+
+.self-preview__video {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
   background: #000;
+  /* Mirrored like a selfie camera, per the self-preview behaviour target. */
   transform: scaleX(-1);
 }
 
-.camera-preview__error {
-  color: #c0392b;
+.frame-rate-counter {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
 }
 
 .avatar-scene {
