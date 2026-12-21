@@ -1,0 +1,19 @@
+.camera-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+}
+
+.camera-preview__video {
+  width: 480px;
+  max-width: 100%;
+  border-radius: 12px;
+  background: #000;
+  transform: scaleX(-1);
+}
+
+.camera-preview__error {
+  color: #c0392b;
+}
