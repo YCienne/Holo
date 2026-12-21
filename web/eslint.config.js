@@ -27,5 +27,14 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
     },
   },
+  {
+    // vi.mocked(SomeClass.staticMethod) always trips unbound-method, because
+    // the rule only sees the real class's type (declared with `this`), not
+    // that the mock behind it is a plain vi.fn(). False positive, test-only.
+    files: ['**/*.test.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
   eslintConfigPrettier,
 )
