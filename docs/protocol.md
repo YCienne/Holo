@@ -35,6 +35,7 @@ Every message is one JSON object with a `type` field. Receivers validate each me
 | `/health`         | GET    | Liveness check.                                        |
 | `/rooms`          | POST   | Creates a room, returns `{ "code": "AB3XQZ" }`.         |
 | `/rooms/{code}`   | GET    | Looks up a room; 404 if it does not exist.              |
+| `/ice-config`     | GET    | Returns `{ "iceServers": [{ "urls": [...] }] }` for `RTCPeerConnection`, read from the `STUN_URLS` environment variable (see `server/.env.example`). TURN credentials are added from Phase 3. |
 
 Room codes are 6 characters from an alphabet with no `0`/`O` or `1`/`I`/`L`, so a shared code is
 never ambiguous when read aloud or typed. Rooms live only in memory and vanish when the server

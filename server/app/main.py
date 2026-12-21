@@ -1,5 +1,7 @@
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 
+from app.ice_config import IceConfigResponse, get_ice_config
 from app.messages import (
     ErrorMessage,
     JoinMessage,
@@ -9,6 +11,8 @@ from app.messages import (
     parse_client_message,
 )
 from app.rooms import RoomResponse, rooms
+
+load_dotenv()  # loads server/.env (gitignored) if present, before anything reads os.environ
 
 app = FastAPI(title="Holo signalling server")
 
@@ -20,6 +24,11 @@ async def _send_error(websocket: WebSocket, code: str, message: str) -> None:
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/ice-config")
+async def ice_config() -> IceConfigResponse:
+    return get_ice_config()
 
 
 @app.post("/rooms", status_code=201)
