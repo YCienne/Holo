@@ -1,0 +1,66 @@
+# Holo
+
+Holo is a browser-based call in which each person appears to the other as a live 3D avatar instead
+of a video feed. Each browser tracks its user's face and body with MediaPipe and sends only the
+movement data over WebRTC. The other browser uses it to animate a VRM avatar, while the voice
+travels on the same connection.
+
+Camera video never leaves your device, and no movement data or audio is stored.
+
+## Status
+
+Holo is in early development: **phase 0 (design and setup)**. There is no runnable app or server
+yet. Phases, gates and tasks are in [`ROADMAP.md`](ROADMAP.md).
+
+## How it works
+
+The web app (React, TypeScript, Vite) does the tracking (MediaPipe Tasks Vision) and draws the
+avatar (Three.js, React Three Fiber, `@pixiv/three-vrm`). A Python FastAPI server does signalling
+only: it puts two people in a room and passes the WebRTC setup messages between them.
+
+- [`docs/design.md`](docs/design.md): design summary
+- [`docs/protocol.md`](docs/protocol.md): every WebSocket and data channel message
+
+## Running it
+
+These commands will work once `web/` (phase 1) and `server/` (phase 2) are set up. Run each block
+from the repository root, in its own terminal.
+
+Web app:
+
+```sh
+cd web
+npm install
+npm run dev
+```
+
+Signalling server:
+
+```sh
+cd server
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+## Tests and lint
+
+```sh
+# from web/
+npm run lint
+npm run test
+
+# from server/
+ruff check .
+pytest
+```
+
+## Repository layout
+
+| Path              | Contents                                                |
+| ----------------- | ------------------------------------------------------- |
+| `web/`            | Frontend app                                            |
+| `server/`         | Signalling server (added in phase 2)                    |
+| `docs/`           | Design summary and protocol                             |
+| `CLAUDE.md`       | Project guidelines and rules                            |
+| `ROADMAP.md`      | Phases and tasks                                        |
+| `holo_harness.py` | Script that drives Claude Code through the roadmap      |

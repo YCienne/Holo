@@ -17,7 +17,7 @@ Check: `git status`
 - [x] 2. Write CLAUDE.md.
 - [x] 3. Create `docs/protocol.md` listing every WebSocket and data channel message from the design doc, with example JSON for each.
 - [x] 4. Create `docs/design.md` with a summary of the design doc and a link to it.
-- [ ] 5. Add a root `.gitignore` (node_modules, build output, `.env`, Python caches) and a `README.md` describing Holo and how to run it.
+- [x] 5. Add a root `.gitignore` (node_modules, build output, `.env`, Python caches) and a `README.md` describing Holo and how to run it.
  
 ## Phase 1: Solo tracking demo
 Gate: The avatar follows me smoothly on my PC
