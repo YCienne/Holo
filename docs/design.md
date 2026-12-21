@@ -1,0 +1,81 @@
+# Holo design summary
+
+> **Status: draft, not yet checked against the design doc.**
+> The [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi) could not be read when this
+> was written, so this summarises `CLAUDE.md`, `ROADMAP.md` and `docs/protocol.md` instead.
+> It may miss or misstate things in the design doc. If they disagree, ask before going ahead.
+
+## What Holo is
+
+A browser-based call in which each person appears to the other as a live 3D avatar instead of a
+video feed. Each browser tracks its user's face and body with MediaPipe and sends only movement
+data over WebRTC. The other browser uses it to animate a VRM avatar. Voice travels on the same
+connection.
+
+## How it works
+
+1. `media` opens the camera and microphone.
+2. `tracking` turns camera frames into a `PoseFrame`: body landmarks, head pose and face
+   blendshapes.
+3. `sync` packs the `PoseFrame` into a `pose` message, and unpacks it on the other side.
+4. `connection` handles signalling and the `RTCPeerConnection`.
+5. `avatar` loads the VRM model and drives its bones and face.
+6. `call-ui` provides the screens, controls, labels and a small mirrored self-preview.
+
+A FastAPI server does signalling only: it puts two people in a room and passes WebRTC setup
+messages between them. Movement and voice go over the WebRTC connection, through a TURN relay
+(from phase 3) when a direct path is not possible.
+
+Messages are listed in [`protocol.md`](protocol.md).
+
+## Fixed rules
+
+- Camera video never leaves the device. No video track is ever added.
+- Hologram off stops tracking and sending at the source.
+- Movement data and audio are never stored.
+- The avatar's scale does not change with the user's distance from the camera.
+- Voice comes first: movement data is reduced before audio is touched.
+- No secrets in the repo.
+
+## Avatar animation
+
+- **Body:** our own retargeting from MediaPipe world landmarks to VRM bones, parent first, with
+  smoothing. Kalidokit is not used.
+- **Face:** blendshape scores map directly onto VRM expressions; head pose drives the head.
+- **Visibility:** a joint below 0.5 visibility is hidden, not guessed.
+- **No new frames:** the avatar plays a gentle idle breathing loop.
+
+## Targets
+
+- About 30 movement updates a second in normal conditions.
+- Under 200 ms from movement to the other screen, with the mouth in sync with the voice.
+
+## Weak networks
+
+| State        | Behaviour                                                              |
+| ------------ | ---------------------------------------------------------------------- |
+| Normal       | Full movement data                                                     |
+| Reduced      | 15 updates a second; fingers and legs dropped first; head, face and shoulders kept |
+| Frozen       | No frames; idle loop; voice continues; "Weak connection" label         |
+| Reconnecting | Retries for up to about 30 seconds                                     |
+| Ended        | The call is over                                                       |
+
+## Technology
+
+React, TypeScript and Vite; MediaPipe Tasks Vision; Three.js through React Three Fiber with
+`@pixiv/three-vrm`; browser WebRTC; Python, FastAPI and WebSockets for signalling. Tests use
+Vitest, pytest and Playwright. The frontend is hosted on Vercel and the server on Render.
+There is no database until phase 4 (Postgres).
+
+## Phases
+
+| Phase | Scope                      | Gate                                                     |
+| ----- | -------------------------- | -------------------------------------------------------- |
+| 0     | Design and setup           | Design agreed, guideline written, repo ready             |
+| 1     | Solo tracking demo         | The avatar follows me smoothly on my PC                  |
+| 2     | Two-browser call           | A full call works across two different networks          |
+| 3     | Weak networks and launch   | Under 200 ms delay; survives a bad network               |
+| 4     | Accounts and history       | I can call a saved contact from their profile            |
+| 5     | Native iPhone app with AR  | The avatar stands life-size in the other person's room   |
+
+Tasks for each phase are in [`ROADMAP.md`](../ROADMAP.md).
