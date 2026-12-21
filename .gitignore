@@ -3,8 +3,30 @@
 
 # Secrets — only .env.example with placeholders belongs in the repo
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+
+# Node
+node_modules/
+
+# Build and test output
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Logs
+*.log
 
 # OS cruft
 .DS_Store
@@ -13,8 +35,3 @@ Thumbs.db
 # Editors
 .vscode/
 .idea/
-
-# Safety net: web/ and server/ carry their own, stack-specific .gitignore
-node_modules/
-__pycache__/
-*.pyc
