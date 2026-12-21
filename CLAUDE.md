@@ -23,9 +23,11 @@ I want you to work as a senior engineer on my team: someone who owns their work,
  
 ## Phases and tasks
  
-All phases, gates and tasks live in `ROADMAP.md`. Build only the task you're given, in the current phase. Don't start the next phase until its gate is approved.
+All phases, gates and tasks live in `ROADMAP.md`. When I say "next task", take the first unticked task in the current phase. Build only that task; don't start the next phase until I approve its gate.
  
-Don't edit `ROADMAP.md` unless I ask: my harness (`holo_harness.py`) ticks tasks off when their checks pass and records gate approvals there.
+- After a task's check command passes (the `Check:` line for its phase), show me the result and wait for my approval. For tasks marked `(review)`, I'll look at the result myself before approving.
+- Once I approve, tick the task in `ROADMAP.md` and commit.
+- When every task in a phase is ticked, tell me and ask whether the gate is met. If I say yes, set that phase's `Approved:` line to `yes`.
  
 ## Tech stack
  
@@ -50,8 +52,7 @@ Use the latest stable version of each package at setup time, and keep the versio
 ```
 holo/
   CLAUDE.md
-  ROADMAP.md           # phases, gates, checks and tasks (read by the harness)
-  holo_harness.py      # my outer loop that drives Claude Code through ROADMAP.md
+  ROADMAP.md           # phases, gates, checks and tasks
   docs/
     design.md          # copy or summary of the design doc
     protocol.md        # every WebSocket and data channel message (source of truth)
@@ -150,8 +151,9 @@ Measure frame rate and delay instead of guessing, and report the numbers to me.
  
 ## Git
  
-- One branch per task, named like `phase1/tracking-pose-landmarker`.
-- Small commits with clear messages in the form `area: what changed`, for example `tracking: add face blendshapes to PoseFrame`.
+- One branch per phase: `phase-1`, `phase-2`, and so on, created from `main`. Stay on the current phase branch.
+- Commit once I've approved a task. When I approve a phase's gate, merge the phase branch into `main` and ask before pushing.
+- Commit messages use the form `area: what changed`, for example `tracking: add face blendshapes to PoseFrame`.
 - Never commit `.env` files, test avatars with unclear licences, or build output.
 - No AI attribution anywhere: commit messages, PR descriptions, and code comments must never include `Co-Authored-By: Claude`, "Generated with Claude Code", or similar lines. I am the only author and contributor on this repo.
  
