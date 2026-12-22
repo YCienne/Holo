@@ -19,8 +19,9 @@ GLTFLoader + VRMLoaderPlugin pipeline and prints the humanoid bones found,
 as a sanity check after changing the generator.
 
 `test.vrm` has no `expressions` block and no morph targets, so it has
-nothing for face tracking's blendshape scores to bind to -- the body
-visibly reacts to pose tracking, but the face will not react to face
-tracking. To see facial expressions move, load a different VRM (one
-with the standard expression presets: blink, aa, ih, ou, ee, oh, ...)
-in place of `test.vrm`.
+nothing for face tracking's blendshape scores to bind to -- expressions
+(mouth shapes, blinking, ...) will not appear. Head rotation still works:
+it drives the `head` humanoid bone directly, not an expression, and
+`test.vrm` has a `head` bone like any other. To see expressions move,
+load a different VRM (one with the standard expression presets: blink,
+aa, ih, ou, ee, oh, ...) in place of `test.vrm`.
