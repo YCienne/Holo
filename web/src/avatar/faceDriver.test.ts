@@ -64,7 +64,8 @@ describe('createFaceDriver', () => {
 
     const angleAfterOneFrame = headNode.quaternion.angleTo(new Quaternion())
     expect(angleAfterOneFrame).toBeGreaterThan(0)
-    expect(angleAfterOneFrame).toBeCloseTo((Math.PI / 2) * FACE_SMOOTHING_FACTOR, 2)
+    expect(angleAfterOneFrame).toBeLessThan(Math.PI / 2) // not snapped straight to the full target...
+    expect(angleAfterOneFrame).toBeCloseTo((Math.PI / 2) * FACE_SMOOTHING_FACTOR, 2) // ...eased by exactly the configured factor
   })
 
   it("corrects against head's real parent even when it isn't named 'neck' (neck is optional in the VRM spec)", () => {
@@ -144,12 +145,17 @@ describe('createFaceDriver', () => {
     } as unknown as VRM
     const driver = createFaceDriver()
 
-    for (let i = 0; i < 30; i++) {
+    driver.update(vrm, fakeFrame({ face: { jawOpen: 0.5 } }))
+    const firstAaCall = setValue.mock.calls.find(([name]) => name === 'aa')
+    expect(firstAaCall?.[1]).toBeGreaterThan(0) // not snapped straight to the target...
+    expect(firstAaCall?.[1]).toBeLessThan(0.5)
+
+    for (let i = 0; i < 29; i++) {
       driver.update(vrm, fakeFrame({ face: { jawOpen: 0.5 } }))
     }
 
     const lastAaCall = setValue.mock.calls.filter(([name]) => name === 'aa').at(-1)
-    expect(lastAaCall?.[1]).toBeCloseTo(0.5, 2)
+    expect(lastAaCall?.[1]).toBeCloseTo(0.5, 2) // ...converges to it over repeated frames
   })
 
   it('eases expressions back toward neutral once the face is no longer detected', () => {
