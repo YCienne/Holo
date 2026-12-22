@@ -1,4 +1,5 @@
 .camera-preview {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6,14 +7,102 @@
   padding: 24px;
 }
 
-.camera-preview__video {
-  width: 480px;
-  max-width: 100%;
-  border-radius: 12px;
+.camera-preview__error {
+  color: #c0392b;
+}
+
+.self-preview {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  width: 160px;
+}
+
+.self-preview__video {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
   background: #000;
+  /* Mirrored like a selfie camera, per the self-preview behaviour target. */
   transform: scaleX(-1);
 }
 
-.camera-preview__error {
+.frame-rate-counter {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.avatar-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar-scene__canvas {
+  width: 360px;
+  height: 480px;
+  max-width: 100%;
+  border-radius: 12px;
+  background: #1a1a1a;
+}
+
+.avatar-scene__error {
   color: #c0392b;
+}
+
+.home-screen,
+.waiting-screen,
+.call-ended-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+}
+
+.home-screen__error,
+.call-screen__error {
+  color: #c0392b;
+}
+
+.shareable-link {
+  display: flex;
+  gap: 8px;
+}
+
+.shareable-link__input {
+  width: 280px;
+}
+
+.call-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+}
+
+.call-screen__controls {
+  display: flex;
+  gap: 12px;
+}
+
+.hologram-paused-label {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
 }

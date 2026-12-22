@@ -9,8 +9,9 @@ Camera video never leaves your device, and no movement data or audio is stored.
 
 ## Status
 
-Holo is in early development: **phase 0 (design and setup)**. There is no runnable app or server
-yet. Phases, gates and tasks are in [`ROADMAP.md`](ROADMAP.md).
+Holo is in early development. Phase 2's tasks (a two-browser call, signalling server included) are
+built and automated-tested; its gate is awaiting review. Phases, gates and tasks are in
+[`ROADMAP.md`](ROADMAP.md).
 
 ## How it works
 
@@ -23,8 +24,8 @@ only: it puts two people in a room and passes the WebRTC setup messages between 
 
 ## Running it
 
-These commands will work once `web/` (phase 1) and `server/` (phase 2) are set up. Run each block
-from the repository root, in its own terminal.
+Run each block from the repository root, in its own terminal. The web app needs the signalling
+server running too (it calls it to create rooms and to signal a call).
 
 Web app:
 
@@ -48,6 +49,7 @@ uvicorn app.main:app --reload
 # from web/
 npm run lint
 npm run test
+npm run test:e2e   # two-browser call; starts both servers itself
 
 # from server/
 ruff check .
@@ -63,4 +65,3 @@ pytest
 | `docs/`           | Design summary and protocol                             |
 | `CLAUDE.md`       | Project guidelines and rules                            |
 | `ROADMAP.md`      | Phases and tasks                                        |
-| `holo_harness.py` | Script that drives Claude Code through the roadmap      |

@@ -1,72 +1,108 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import App from './App.tsx'
 
-vi.mock('@mediapipe/tasks-vision', () => ({
-  FilesetResolver: { forVisionTasks: vi.fn() },
-  PoseLandmarker: { createFromOptions: vi.fn() },
+// App's own job is picking which top-level screen to show and wiring the
+// URL to it. Each of these screens already has its own tests for what it
+// actually does, so they're stubbed out here to keep this file about
+// routing, not re-testing camera/tracking/connection wiring.
+vi.mock('./SoloTrackingDemo', () => ({
+  default: () => <p>solo demo</p>,
 }))
 
-function stubGetUserMedia(getUserMedia: typeof navigator.mediaDevices.getUserMedia) {
-  Object.defineProperty(navigator, 'mediaDevices', {
-    value: { getUserMedia },
-    configurable: true,
-  })
-}
+vi.mock('./call-ui', () => ({
+  HomeScreen: ({ onStart }: { onStart: (code: string) => void }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onStart('ABC123')
+      }}
+    >
+      start
+    </button>
+  ),
+  CallScreen: ({
+    code,
+    link,
+    onEnded,
+  }: {
+    code: string
+    link: string
+    onEnded: (reason: string) => void
+  }) => (
+    <div>
+      <p>call screen for {code}</p>
+      <p>{link}</p>
+      <button
+        type="button"
+        onClick={() => {
+          onEnded('test reason')
+        }}
+      >
+        end
+      </button>
+    </div>
+  ),
+  CallEndedScreen: ({ reason, onGoHome }: { reason: string; onGoHome: () => void }) => (
+    <div>
+      <p>ended: {reason}</p>
+      <button type="button" onClick={onGoHome}>
+        home
+      </button>
+    </div>
+  ),
+}))
 
-function stubAnimationFrame() {
-  // The pose tracking loop never needs to actually run in this test; we only
-  // care that App wires the camera stream into the tracking hook.
-  vi.stubGlobal('requestAnimationFrame', vi.fn().mockReturnValue(1))
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+function setUrl(search: string): void {
+  window.history.pushState(null, '', `/${search}`)
 }
 
 afterEach(() => {
-  // @ts-expect-error -- jsdom has no mediaDevices of its own to restore.
-  delete navigator.mediaDevices
-  vi.unstubAllGlobals()
-  vi.clearAllMocks()
+  cleanup()
+  setUrl('')
 })
 
 describe('App', () => {
-  it('requests the camera and renders a preview once it is ready', async () => {
-    stubAnimationFrame()
-    const fakeStream = { getTracks: () => [] } as unknown as MediaStream
-    const getUserMedia = vi.fn().mockResolvedValue(fakeStream)
-    stubGetUserMedia(getUserMedia)
-
+  it('shows the home screen by default', () => {
     render(<App />)
-
-    expect(await screen.findByText('Camera status: ready')).toBeInTheDocument()
-    expect(getUserMedia).toHaveBeenCalledWith({ video: true })
+    expect(screen.getByText('start')).toBeInTheDocument()
   })
 
-  it('shows the camera error when permission is denied', async () => {
-    stubAnimationFrame()
-    const getUserMedia = vi.fn().mockRejectedValue(new Error('Permission denied'))
-    stubGetUserMedia(getUserMedia)
-
+  it('shows the solo demo when ?mode=solo is in the URL', () => {
+    setUrl('?mode=solo')
     render(<App />)
-
-    expect(await screen.findByText('Camera error: Permission denied')).toBeInTheDocument()
+    expect(screen.getByText('solo demo')).toBeInTheDocument()
   })
 
-  it('starts pose tracking once the camera is ready', async () => {
-    stubAnimationFrame()
-    const fakeStream = { getTracks: () => [] } as unknown as MediaStream
-    stubGetUserMedia(vi.fn().mockResolvedValue(fakeStream))
-    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
-      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
-      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
-    })
-    vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({
-      detectForVideo: vi.fn().mockReturnValue({ landmarks: [[]] }),
-      close: vi.fn(),
-    } as unknown as PoseLandmarker)
-
+  it('shows the call screen directly when a room code is in the URL', () => {
+    setUrl('?room=ABC123')
     render(<App />)
+    expect(screen.getByText('call screen for ABC123')).toBeInTheDocument()
+  })
 
-    expect(await screen.findByText('Tracking status: tracking')).toBeInTheDocument()
+  it('moves from home to the call screen when a call is started, and updates the URL', () => {
+    render(<App />)
+    fireEvent.click(screen.getByText('start'))
+
+    expect(screen.getByText('call screen for ABC123')).toBeInTheDocument()
+    expect(window.location.search).toBe('?room=ABC123')
+  })
+
+  it('moves to the ended screen when the call screen reports it ended', () => {
+    setUrl('?room=ABC123')
+    render(<App />)
+    fireEvent.click(screen.getByText('end'))
+
+    expect(screen.getByText('ended: test reason')).toBeInTheDocument()
+  })
+
+  it('goes back to home and clears the room code from the URL', () => {
+    setUrl('?room=ABC123')
+    render(<App />)
+    fireEvent.click(screen.getByText('end'))
+    fireEvent.click(screen.getByText('home'))
+
+    expect(screen.getByText('start')).toBeInTheDocument()
+    expect(window.location.search).toBe('')
   })
 })

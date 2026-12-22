@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
+import { VRMUtils } from '@pixiv/three-vrm'
+import { useVrm } from './useVrm'
+import { loadVrm } from './loadVrm'
+
+vi.mock('./loadVrm', () => ({
+  loadVrm: vi.fn(),
+}))
+
+vi.mock('@pixiv/three-vrm', () => ({
+  VRMUtils: { deepDispose: vi.fn() },
+}))
+
+afterEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('useVrm', () => {
+  it('loads the VRM and reports ready', async () => {
+    const fakeVrm = { scene: {} }
+    vi.mocked(loadVrm).mockResolvedValue(fakeVrm as never)
+
+    const { result } = renderHook(() => useVrm('/avatars/test.vrm'))
+
+    expect(result.current.status).toBe('loading')
+    await waitFor(() => {
+      expect(result.current.status).toBe('ready')
+    })
+    expect(result.current.vrm).toBe(fakeVrm)
+  })
+
+  it('surfaces an error when loading fails', async () => {
+    vi.mocked(loadVrm).mockRejectedValue(new Error('No VRM data found'))
+
+    const { result } = renderHook(() => useVrm('/avatars/test.vrm'))
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('error')
+    })
+    expect(result.current.error).toBe('No VRM data found')
+  })
+
+  it('disposes the VRM scene on unmount', async () => {
+    const fakeVrm = { scene: {} }
+    vi.mocked(loadVrm).mockResolvedValue(fakeVrm as never)
+
+    const { result, unmount } = renderHook(() => useVrm('/avatars/test.vrm'))
+    await waitFor(() => {
+      expect(result.current.status).toBe('ready')
+    })
+
+    unmount()
+
+    expect(vi.mocked(VRMUtils.deepDispose)).toHaveBeenCalledWith(fakeVrm.scene)
+  })
+})
