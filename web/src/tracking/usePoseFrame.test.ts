@@ -281,4 +281,50 @@ describe('usePoseFrame', () => {
     expect(result.current.error).toBe('face model load failed')
     expect(closePose).toHaveBeenCalledTimes(1)
   })
+
+  it('surfaces a creation failure without waiting for a landmarker that never settles', async () => {
+    stubAnimationFrame()
+    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
+      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
+      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
+    })
+    vi.mocked(FaceLandmarker.createFromOptions).mockRejectedValue(new Error('face model load failed'))
+    vi.mocked(PoseLandmarker.createFromOptions).mockReturnValue(new Promise(() => {}))
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('error')
+    })
+    expect(result.current.error).toBe('face model load failed')
+  })
+
+  it('reports whichever creation failed first, not always the pose landmarker', async () => {
+    stubAnimationFrame()
+    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
+      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
+      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
+    })
+    vi.mocked(FaceLandmarker.createFromOptions).mockRejectedValue(new Error('face model load failed'))
+    vi.mocked(PoseLandmarker.createFromOptions).mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          setTimeout(() => {
+            reject(new Error('pose model load failed'))
+          }, 10)
+        }),
+    )
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('error')
+    })
+    // Face rejects first (immediately); pose rejects 10ms later. The
+    // reported error is face's -- whichever actually failed first -- not
+    // pose's, even though pose is created first in source order.
+    expect(result.current.error).toBe('face model load failed')
+  })
 })

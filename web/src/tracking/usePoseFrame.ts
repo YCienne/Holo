@@ -94,41 +94,48 @@ export function usePoseFrame(
 
     async function start() {
       const vision = await FilesetResolver.forVisionTasks(WASM_BASE_PATH)
-      const [poseOutcome, faceOutcome] = await Promise.allSettled([
-        PoseLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: POSE_MODEL_ASSET_PATH, delegate: 'GPU' },
-          runningMode: 'VIDEO',
-          numPoses: 1,
-        }),
-        FaceLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: FACE_MODEL_ASSET_PATH, delegate: 'GPU' },
-          runningMode: 'VIDEO',
-          numFaces: 1,
-          outputFaceBlendshapes: true,
-          outputFacialTransformationMatrixes: true,
-        }),
-      ])
+      const posePromise = PoseLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: POSE_MODEL_ASSET_PATH, delegate: 'GPU' },
+        runningMode: 'VIDEO',
+        numPoses: 1,
+      })
+      const facePromise = FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: FACE_MODEL_ASSET_PATH, delegate: 'GPU' },
+        runningMode: 'VIDEO',
+        numFaces: 1,
+        outputFaceBlendshapes: true,
+        outputFacialTransformationMatrixes: true,
+      })
 
-      // allSettled (not all) so that if one rejects, the other -- if it
-      // succeeded -- still gets closed instead of leaking its GPU/WASM
-      // resources. That would otherwise repeat on every retry (e.g.
-      // toggling the hologram while startup is flaky).
-      if (poseOutcome.status === 'fulfilled' && faceOutcome.status === 'rejected') {
-        poseOutcome.value.close()
-      }
-      if (faceOutcome.status === 'fulfilled' && poseOutcome.status === 'rejected') {
-        faceOutcome.value.close()
-      }
-      if (poseOutcome.status === 'rejected') throw poseOutcome.reason
-      if (faceOutcome.status === 'rejected') throw faceOutcome.reason
+      // Promise.all rejects as soon as either creation rejects, without
+      // waiting for the slower one to settle -- unlike allSettled, which
+      // would leave status stuck on 'loading' until both settle (possibly
+      // forever, if the slower one never does), and would report whichever
+      // of the two we happened to check first rather than whichever
+      // actually failed first. `failed` is set directly off each promise's
+      // own rejection (not derived from Promise.all's result, which would
+      // run too late to catch a winner that settles around the same time
+      // as the loser), so that if the other promise goes on to fulfill, it
+      // gets closed instead of leaked.
+      let failed = false
+      posePromise.catch(() => {
+        failed = true
+      })
+      facePromise.catch(() => {
+        failed = true
+      })
+      posePromise.then((pose) => { if (failed) pose.close() }).catch(() => {})
+      facePromise.then((face) => { if (failed) face.close() }).catch(() => {})
+
+      const [createdPose, createdFace] = await Promise.all([posePromise, facePromise])
 
       if (cancelled) {
-        poseOutcome.value.close()
-        faceOutcome.value.close()
+        createdPose.close()
+        createdFace.close()
         return
       }
-      poseLandmarker = poseOutcome.value
-      faceLandmarker = faceOutcome.value
+      poseLandmarker = createdPose
+      faceLandmarker = createdFace
       setStatus('tracking')
       setError(null) // clear a previous attempt's error, if this is a retry
       detectFrame()
