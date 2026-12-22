@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { VRM } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
 import { createBodyDriver } from './bodyDriver'
 import { createFaceDriver } from './faceDriver'
+import { computeIdleSpineRotation, IDLE_TIMEOUT_MS } from './idleLoop'
 import { useVrm } from './useVrm'
 
 const AVATAR_URL = '/avatars/test.vrm'
@@ -28,6 +29,13 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
   const bodyDriver = useMemo(() => createBodyDriver(), [])
   const faceDriver = useMemo(() => createFaceDriver(), [])
 
+  // Tracks when a genuinely NEW frame last arrived (by seq, not just a
+  // re-render with the same frame) so we know how long the feed has been
+  // silent -- e.g. hologram paused, or Frozen on a weak connection.
+  const lastFrameSeqRef = useRef<number | null>(null)
+  const lastFrameTimeRef = useRef<number | null>(null)
+  const idleElapsedRef = useRef<number>(0)
+
   // Pose data is applied before vrm.update(delta), which propagates the
   // normalized bone rotations we set to the raw skeleton and advances
   // spring bones / look-at. Body retargeting runs first: faceDriver reads
@@ -35,10 +43,24 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
   // correctly, which only reflects this frame's pose once bodyDriver has
   // set it.
   useFrame((_state, delta) => {
-    if (poseFrame) {
+    const now = performance.now()
+    if (lastFrameTimeRef.current === null) lastFrameTimeRef.current = now
+    if (poseFrame && poseFrame.seq !== lastFrameSeqRef.current) {
+      lastFrameSeqRef.current = poseFrame.seq
+      lastFrameTimeRef.current = now
+    }
+
+    if (poseFrame && now - lastFrameTimeRef.current < IDLE_TIMEOUT_MS) {
       bodyDriver.update(vrm, poseFrame)
       faceDriver.update(vrm, poseFrame)
+      idleElapsedRef.current = 0
+    } else {
+      // No new frames in a while: breathe gently instead of freezing.
+      idleElapsedRef.current += delta
+      const spineNode = vrm.humanoid.getNormalizedBoneNode('spine')
+      spineNode?.quaternion.copy(computeIdleSpineRotation(idleElapsedRef.current))
     }
+
     vrm.update(delta)
   })
   return <primitive object={vrm.scene} />
