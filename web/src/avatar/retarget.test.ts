@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
 import type { Joint, PoseFrame } from '../shared'
 import { computeAimRotation, computeBodyPose } from './retarget'
+import type { RetargetBoneName } from './retarget'
 
 function joint(x: number, y: number, z: number, visibility = 1): Joint {
   return { x, y, z, visibility }
@@ -91,5 +92,40 @@ describe('computeBodyPose', () => {
 
     expect(pose.leftUpperArm?.angleTo(new Quaternion())).toBeCloseTo(0, 4)
     expect(pose.leftLowerArm?.angleTo(new Quaternion())).toBeCloseTo(Math.PI / 2, 2)
+  })
+
+  it("composes a visible child against its parent's last known world rotation, not identity, when the parent is invisible this frame", () => {
+    const worldRotations: Partial<Record<RetargetBoneName, Quaternion>> = {}
+
+    // Both frames: shoulder and elbow shift together by the same amount in
+    // Z, so the arm's own observed direction (shoulder->elbow) stays equal
+    // to its rest direction -- the arm itself is "unbent" -- while the
+    // shoulder moving still shifts spine's shoulder-center relative to the
+    // hips, giving spine a clear, nonzero world rotation.
+    const shiftedJoints = {
+      leftShoulder: joint(0.15, 1.3, 0.3),
+      rightShoulder: joint(-0.15, 1.3, 0.3),
+      leftElbow: joint(0.45, 1.3, 0.3),
+    }
+
+    computeBodyPose(frameWithJoints({ ...REST, ...shiftedJoints }), worldRotations)
+    const spineWorldRotation = worldRotations.spine ?? new Quaternion()
+    expect(spineWorldRotation.angleTo(new Quaternion())).toBeGreaterThan(0.1)
+
+    // Frame 2: hips drop below the visibility threshold, so spine's segment
+    // can't be recomputed -- but the arm stays fully visible.
+    const frame2 = frameWithJoints({
+      ...REST,
+      ...shiftedJoints,
+      leftHip: joint(0.1, 0.9, 0, 0.1),
+      rightHip: joint(-0.1, 0.9, 0, 0.1),
+    })
+    const pose = computeBodyPose(frame2, worldRotations)
+
+    // The arm itself is unbent, so its local rotation should equal the
+    // inverse of spine's carried-forward world rotation -- not identity,
+    // which an identity-parent fallback would give instead.
+    expect(pose.leftUpperArm?.angleTo(spineWorldRotation.clone().invert())).toBeCloseTo(0, 4)
+    expect(pose.leftUpperArm?.angleTo(new Quaternion())).toBeGreaterThan(0.1)
   })
 })
