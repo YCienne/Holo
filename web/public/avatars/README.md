@@ -17,3 +17,10 @@ node scripts/generate-test-vrm.mjs
 `scripts/validate-test-vrm.mjs` loads the result through the real
 GLTFLoader + VRMLoaderPlugin pipeline and prints the humanoid bones found,
 as a sanity check after changing the generator.
+
+`test.vrm` has no `expressions` block and no morph targets, so it has
+nothing for face tracking's blendshape scores to bind to -- the body
+visibly reacts to pose tracking, but the face will not react to face
+tracking. To see facial expressions move, load a different VRM (one
+with the standard expression presets: blink, aa, ih, ou, ee, oh, ...)
+in place of `test.vrm`.
