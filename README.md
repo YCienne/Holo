@@ -63,4 +63,3 @@ pytest
 | `docs/`           | Design summary and protocol                             |
 | `CLAUDE.md`       | Project guidelines and rules                            |
 | `ROADMAP.md`      | Phases and tasks                                        |
-| `holo_harness.py` | Script that drives Claude Code through the roadmap      |
