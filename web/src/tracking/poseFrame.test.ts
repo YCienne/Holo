@@ -29,16 +29,30 @@ describe('buildPoseFrame', () => {
     expect(frame.t).toBe(1234.5)
   })
 
-  it('maps named joints from their MediaPipe pose landmark indexes', () => {
+  it('maps named joints from their MediaPipe pose landmark indexes, flipping Y to the avatar\'s Y-up convention', () => {
     const worldLandmarks: Landmark[] = []
     worldLandmarks[11] = landmark(0.1, 0.2, 0.3, 0.99)
     worldLandmarks[16] = landmark(-0.1, -0.2, -0.3, 0.4)
 
     const frame = buildPoseFrame(0, 0, fakePoseResult(worldLandmarks), fakeFaceResult([]))
 
-    expect(frame.joints.leftShoulder).toEqual({ x: 0.1, y: 0.2, z: 0.3, visibility: 0.99 })
-    expect(frame.joints.rightWrist).toEqual({ x: -0.1, y: -0.2, z: -0.3, visibility: 0.4 })
+    expect(frame.joints.leftShoulder).toEqual({ x: 0.1, y: -0.2, z: 0.3, visibility: 0.99 })
+    expect(frame.joints.rightWrist).toEqual({ x: -0.1, y: 0.2, z: -0.3, visibility: 0.4 })
     expect(frame.joints.leftElbow).toBeUndefined()
+  })
+
+  it('puts an upright shoulder above an upright hip once Y is flipped', () => {
+    // MediaPipe's world Y is down, so a shoulder physically above the hip
+    // reports a smaller (more negative) raw Y than the hip.
+    const worldLandmarks: Landmark[] = []
+    worldLandmarks[11] = landmark(0.1, -0.4, 0, 0.99) // leftShoulder, physically up
+    worldLandmarks[12] = landmark(-0.1, -0.4, 0, 0.99) // rightShoulder
+    worldLandmarks[23] = landmark(0.1, 0, 0, 0.99) // leftHip, physically down
+    worldLandmarks[24] = landmark(-0.1, 0, 0, 0.99) // rightHip
+
+    const frame = buildPoseFrame(0, 0, fakePoseResult(worldLandmarks), fakeFaceResult([]))
+
+    expect(frame.joints.leftShoulder.y).toBeGreaterThan(frame.joints.leftHip.y)
   })
 
   it('maps blendshape categories to a name-to-score record', () => {

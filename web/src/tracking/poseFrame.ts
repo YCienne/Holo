@@ -24,8 +24,12 @@ const POSE_JOINT_INDEXES: Record<string, number> = {
 
 const DEFAULT_HEAD: [number, number, number, number] = [0, 0, 0, 1]
 
+// MediaPipe's world landmarks are Y-down (image-like); the avatar's rest
+// pose and retargeting maths (see avatar/retarget.ts) are Y-up. Negate Y
+// here, once, so every PoseFrame on the wire is already in the avatar's
+// convention and avatar/ never needs to know about MediaPipe's.
 function toJoint(landmark: Landmark): Joint {
-  return { x: landmark.x, y: landmark.y, z: landmark.z, visibility: landmark.visibility }
+  return { x: landmark.x, y: -landmark.y, z: landmark.z, visibility: landmark.visibility }
 }
 
 export function buildPoseFrame(
