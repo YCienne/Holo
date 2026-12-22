@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Quaternion } from 'three'
+import { Quaternion, Vector3 } from 'three'
 import type { VRM } from '@pixiv/three-vrm'
 import type { Joint, PoseFrame } from '../shared'
 import { BODY_SMOOTHING_FACTOR, createBodyDriver } from './bodyDriver'
+import { computeAimRotation } from './retarget'
 
 function joint(x: number, y: number, z: number, visibility = 1): Joint {
   return { x, y, z, visibility }
@@ -76,6 +77,61 @@ describe('createBodyDriver', () => {
     const lowerArm = boneNodes.get('leftLowerArm')
     const finalAngle = lowerArm?.quaternion.angleTo(new Quaternion()) ?? 0
     expect(finalAngle).toBeCloseTo(Math.PI / 2, 2)
+  })
+
+  it("composes a visible child against the parent's actual smoothed rotation, not its unsmoothed target", () => {
+    const driver = createBodyDriver()
+    const { vrm, boneNodes } = fakeVrm()
+
+    // Shoulders (and the elbow, by the same amount) shift in Z: spine gets
+    // a clear target rotation, while the arm itself stays unbent relative
+    // to the shoulder (its own target rotation is identity).
+    const shiftedArm = {
+      leftShoulder: joint(0.15, 1.3, 0.3),
+      rightShoulder: joint(-0.15, 1.3, 0.3),
+      leftElbow: joint(0.45, 1.3, 0.3),
+    }
+
+    // Spine's target this frame, independently derived with the same
+    // utility retarget.ts uses (hips unmoved, shoulders shifted in Z).
+    const spineTarget = computeAimRotation(
+      new Vector3(0, 0.9, 0),
+      new Vector3(0, 1.3, 0),
+      new Vector3(0, 0.9, 0),
+      new Vector3(0, 1.3, 0.3),
+    )
+
+    // Frame 1: both spine and the arm are visible. Spine slerps 30% of the
+    // way to spineTarget. The arm is unbent, so within this same call its
+    // target is spineTarget's inverse (composed against spine's fresh,
+    // not-yet-smoothed rotation -- correct for same-frame composition);
+    // the arm then slerps 30% of the way to THAT.
+    driver.update(vrm, frame({ ...REST_JOINTS, ...shiftedArm }))
+    const spineAfterFrame1 = new Quaternion().slerp(spineTarget, BODY_SMOOTHING_FACTOR)
+    const armAfterFrame1 = new Quaternion().slerp(spineTarget.clone().invert(), BODY_SMOOTHING_FACTOR)
+    expect(boneNodes.get('spine')?.quaternion.angleTo(spineAfterFrame1)).toBeCloseTo(0, 4)
+    expect(boneNodes.get('leftUpperArm')?.quaternion.angleTo(armAfterFrame1)).toBeCloseTo(0, 4)
+
+    // Frame 2: hips drop below the visibility threshold, so spine's own
+    // segment can't be recomputed -- but the arm stays fully visible.
+    driver.update(
+      vrm,
+      frame({
+        ...REST_JOINTS,
+        ...shiftedArm,
+        leftHip: joint(0.1, 0.9, 0, 0.1),
+        rightHip: joint(-0.1, 0.9, 0, 0.1),
+      }),
+    )
+
+    // The arm's new target is the inverse of spine's ACTUAL rendered
+    // rotation carried over from frame 1 (still only 30% smoothed) -- not
+    // the inverse of spine's full, unsmoothed target. The arm then slerps
+    // 30% of the way from where IT rendered after frame 1 toward that.
+    const expectedArmAfterFrame2 = armAfterFrame1.clone().slerp(spineAfterFrame1.clone().invert(), BODY_SMOOTHING_FACTOR)
+    const armAfterFrame2 = boneNodes.get('leftUpperArm')?.quaternion
+
+    expect(armAfterFrame2?.angleTo(expectedArmAfterFrame2)).toBeCloseTo(0, 4)
   })
 
   it('leaves a bone untouched when its joints are not visible', () => {

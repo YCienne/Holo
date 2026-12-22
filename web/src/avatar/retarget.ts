@@ -31,6 +31,24 @@ export type RetargetBoneName =
 
 const VISIBILITY_THRESHOLD = 0.5
 
+// Parent-first order: a bone's parent always appears before it. Shared by
+// computeBodyPose's segments below (which add this frame's rest/observed
+// positions) and by bodyDriver, which needs the same hierarchy to recompute
+// every bone's actual rendered world rotation each frame -- including
+// bones that aren't visible this frame but whose parent still moved.
+export const BONE_HIERARCHY: { bone: RetargetBoneName; parent: RetargetBoneName | null }[] = [
+  { bone: 'spine', parent: null },
+  { bone: 'neck', parent: 'spine' },
+  { bone: 'leftUpperArm', parent: 'spine' },
+  { bone: 'leftLowerArm', parent: 'leftUpperArm' },
+  { bone: 'rightUpperArm', parent: 'spine' },
+  { bone: 'rightLowerArm', parent: 'rightUpperArm' },
+  { bone: 'leftUpperLeg', parent: null },
+  { bone: 'leftLowerLeg', parent: 'leftUpperLeg' },
+  { bone: 'rightUpperLeg', parent: null },
+  { bone: 'rightLowerLeg', parent: 'rightUpperLeg' },
+]
+
 function toVector3(point: readonly [number, number, number]): Vector3 {
   return new Vector3(...point)
 }
@@ -77,13 +95,17 @@ interface Segment {
 // part of this task).
 export function computeBodyPose(
   frame: PoseFrame,
-  // Carries each bone's last computed WORLD rotation across calls, so a
-  // child whose own segment is visible this frame still composes against
-  // its parent's real orientation when the parent's segment isn't visible
-  // this frame -- not an identity fallback, which would mispose the child
-  // (see the "parent first" retargeting rule). Mutated in place: the
-  // caller (bodyDriver, which already holds per-frame state) owns it and
-  // passes the same object back in on the next frame.
+  // Seeded with each bone's actual rendered WORLD rotation as of the end
+  // of the previous frame (identity/missing if never seen). Within this
+  // call, a bone visible this frame overwrites its own entry with its
+  // fresh rotation -- so a child whose parent is ALSO visible this same
+  // frame composes against that fresh value, as it should. A bone that
+  // ISN'T visible this frame keeps whatever was seeded in, so a visible
+  // child still composes against its parent's last real rotation instead
+  // of an identity fallback. The caller (bodyDriver) overwrites every
+  // entry again after smoothing, for every bone in BONE_HIERARCHY visible
+  // or not, so next frame's seed is the actual smoothed, rendered pose --
+  // never this frame's unsmoothed targets.
   worldRotations: Partial<Record<RetargetBoneName, Quaternion>> = {},
 ): Partial<Record<RetargetBoneName, Quaternion>> {
   const joints = frame.joints
@@ -192,10 +214,14 @@ export function computeBodyPose(
     if (!segment.observedFrom || !segment.observedTo) continue
 
     const worldRotation = computeAimRotation(segment.restFrom, segment.restTo, segment.observedFrom, segment.observedTo)
-    worldRotations[segment.bone] = worldRotation
 
+    // A parent visible earlier in this same loop has already overwritten
+    // its own entry below with ITS fresh rotation; an invisible parent's
+    // entry is still whatever was seeded in from last frame. Either way,
+    // this is the parent's best-known rotation right now.
     const parentWorldRotation = segment.parent ? (worldRotations[segment.parent] ?? new Quaternion()) : new Quaternion()
     localRotations[segment.bone] = parentWorldRotation.clone().invert().multiply(worldRotation)
+    worldRotations[segment.bone] = worldRotation
   }
 
   return localRotations
