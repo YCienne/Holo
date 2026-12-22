@@ -1,57 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectSignalling } from './signallingClient'
-
-type Listener = (event: { data?: unknown }) => void
-
-class FakeWebSocket {
-  static OPEN = 1
-  static CONNECTING = 0
-  static CLOSED = 3
-  static instances: FakeWebSocket[] = []
-
-  readyState = FakeWebSocket.CONNECTING
-  sent: string[] = []
-  url: string
-  private listeners: Record<string, Listener[]> = {}
-
-  constructor(url: string) {
-    this.url = url
-    FakeWebSocket.instances.push(this)
-  }
-
-  addEventListener(type: string, listener: Listener): void {
-    const forType = (this.listeners[type] ??= [])
-    forType.push(listener)
-  }
-
-  send(data: string): void {
-    this.sent.push(data)
-  }
-
-  close(): void {
-    this.readyState = FakeWebSocket.CLOSED
-    this.dispatch('close', {})
-  }
-
-  open(): void {
-    this.readyState = FakeWebSocket.OPEN
-    this.dispatch('open', {})
-  }
-
-  receive(data: unknown): void {
-    this.dispatch('message', { data })
-  }
-
-  private dispatch(type: string, event: { data?: unknown }): void {
-    for (const listener of this.listeners[type] ?? []) listener(event)
-  }
-}
-
-function latestSocket(): FakeWebSocket {
-  const socket = FakeWebSocket.instances.at(-1)
-  if (!socket) throw new Error('no FakeWebSocket was created')
-  return socket
-}
+import { FakeWebSocket, latestSocket } from './testSupport/fakeWebSocket'
 
 beforeEach(() => {
   FakeWebSocket.instances = []
