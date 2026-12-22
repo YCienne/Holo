@@ -1,5 +1,8 @@
+import os
+
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.ice_config import IceConfigResponse, get_ice_config
 from app.messages import (
@@ -14,7 +17,23 @@ from app.rooms import RoomResponse, rooms
 
 load_dotenv()  # loads server/.env (gitignored) if present, before anything reads os.environ
 
+# The web app calls /rooms and /ice-config as plain fetch()es from its own
+# origin (the Vite dev server in development, Vercel in production), which
+# the browser blocks without this: WebSocket upgrades aren't subject to the
+# same-origin fetch() restriction, but these HTTP endpoints are.
+DEFAULT_CORS_ORIGINS = "http://localhost:5173"
+
 app = FastAPI(title="Holo signalling server")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        origin.strip()
+        for origin in os.environ.get("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
+        if origin.strip()
+    ],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
 
 
 async def _send_error(websocket: WebSocket, code: str, message: str) -> None:
