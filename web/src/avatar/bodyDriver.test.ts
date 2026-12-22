@@ -124,22 +124,46 @@ describe('createBodyDriver', () => {
       }),
     )
 
-    // The arm's new target is the inverse of spine's ACTUAL rendered
-    // rotation carried over from frame 1 (still only 30% smoothed) -- not
-    // the inverse of spine's full, unsmoothed target. The arm then slerps
-    // 30% of the way from where IT rendered after frame 1 toward that.
-    const expectedArmAfterFrame2 = armAfterFrame1.clone().slerp(spineAfterFrame1.clone().invert(), BODY_SMOOTHING_FACTOR)
+    // Spine itself eases one more step toward rest this frame (it has no
+    // target now). The arm's new target is the inverse of THAT -- spine's
+    // actual rendered rotation as of the end of THIS frame, not frame 1's
+    // -- otherwise the arm would compose against a parent rotation one
+    // easing step stale.
+    const spineAfterFrame2 = spineAfterFrame1.clone().slerp(new Quaternion(), BODY_SMOOTHING_FACTOR)
+    const expectedArmAfterFrame2 = armAfterFrame1.clone().slerp(spineAfterFrame2.clone().invert(), BODY_SMOOTHING_FACTOR)
     const armAfterFrame2 = boneNodes.get('leftUpperArm')?.quaternion
 
     expect(armAfterFrame2?.angleTo(expectedArmAfterFrame2)).toBeCloseTo(0, 4)
   })
 
-  it('leaves a bone untouched when its joints are not visible', () => {
+  it('eases a bone back toward rest, rather than holding its pose, once its joints are no longer visible', () => {
+    const driver = createBodyDriver()
+    const { vrm, boneNodes } = fakeVrm()
+
+    // Bend the elbow fully, over many frames.
+    const bentFrame = frame({ ...REST_JOINTS, leftWrist: joint(0.45, 1.05, 0) })
+    for (let i = 0; i < 30; i++) {
+      driver.update(vrm, bentFrame)
+    }
+    const lowerArm = boneNodes.get('leftLowerArm')
+    const bentAngle = lowerArm?.quaternion.angleTo(new Quaternion()) ?? 0
+    expect(bentAngle).toBeCloseTo(Math.PI / 2, 2)
+
+    // The wrist (and so the lower arm's own segment) drops below the
+    // visibility threshold; the elbow and shoulder stay visible.
+    driver.update(vrm, frame({ ...REST_JOINTS, leftWrist: joint(0.45, 1.05, 0, 0.1) }))
+
+    const angleAfterOneStep = lowerArm?.quaternion.angleTo(new Quaternion()) ?? 0
+    expect(angleAfterOneStep).toBeLessThan(bentAngle) // moved back towards rest...
+    expect(angleAfterOneStep).toBeGreaterThan(0) // ...gradually, not snapped instantly
+  })
+
+  it('leaves a never-visible bone at rest', () => {
     const driver = createBodyDriver()
     const { vrm, boneNodes } = fakeVrm()
 
     driver.update(vrm, frame({}))
 
-    expect(boneNodes.has('leftUpperArm')).toBe(false)
+    expect(boneNodes.get('leftUpperArm')?.quaternion.angleTo(new Quaternion())).toBeCloseTo(0, 5)
   })
 })

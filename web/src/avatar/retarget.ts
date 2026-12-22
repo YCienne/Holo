@@ -90,9 +90,9 @@ interface Segment {
 // parent bones first so a child's rotation is relative to its parent (the
 // Retargeting rules' "parent first" bullet). A bone is left out of the
 // result entirely when its source joints are missing or have visibility
-// below 0.5 -- the caller should leave that bone at its last value, not
-// guess (see docs/protocol.md and the "hide joints with low visibility"
-// part of this task).
+// below 0.5 -- docs/protocol.md says a joint like that is hidden on the
+// receiver, not guessed, so the caller (bodyDriver) eases that bone back
+// to rest instead of holding whatever pose it last had.
 export function computeBodyPose(
   frame: PoseFrame,
   // Seeded with each bone's actual rendered WORLD rotation as of the end
