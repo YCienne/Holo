@@ -35,27 +35,25 @@ export function createBodyDriver(): BodyDriver {
       const targets = computeBodyPose(frame, worldRotations)
 
       for (const { bone, parent } of BONE_HIERARCHY) {
-        const target = targets[bone]
-        if (target) {
-          // Starts from identity (the bone's rest rotation) so the very
-          // first frame also slerps in rather than snapping to the target.
-          let smoothed = current.get(bone)
-          if (!smoothed) {
-            smoothed = new Quaternion()
-            current.set(bone, smoothed)
-          }
-          smoothed.slerp(target, BODY_SMOOTHING_FACTOR)
-          vrm.humanoid.getNormalizedBoneNode(bone)?.quaternion.copy(smoothed)
-        }
+        // A bone with no target this frame -- its joints are missing or
+        // below the visibility threshold -- eases back to rest rather
+        // than holding its last pose: docs/protocol.md says a low-
+        // visibility joint is hidden on the receiver, not guessed, and a
+        // held last-known pose is still a guess once it's stale.
+        const target = targets[bone] ?? new Quaternion()
 
-        // BONE_HIERARCHY is parent-first, so worldRotations[parent] here is
-        // already this frame's value. A bone with no local rotation yet
-        // (never once visible) has nothing to compose, so it's left out.
-        const localRotation = current.get(bone)
-        if (localRotation) {
-          const parentWorldRotation = parent ? (worldRotations[parent] ?? new Quaternion()) : new Quaternion()
-          worldRotations[bone] = parentWorldRotation.clone().multiply(localRotation)
+        let smoothed = current.get(bone)
+        if (!smoothed) {
+          smoothed = new Quaternion()
+          current.set(bone, smoothed)
         }
+        smoothed.slerp(target, BODY_SMOOTHING_FACTOR)
+        vrm.humanoid.getNormalizedBoneNode(bone)?.quaternion.copy(smoothed)
+
+        // BONE_HIERARCHY is parent-first, so worldRotations[parent] here
+        // is already this frame's value.
+        const parentWorldRotation = parent ? (worldRotations[parent] ?? new Quaternion()) : new Quaternion()
+        worldRotations[bone] = parentWorldRotation.clone().multiply(smoothed)
       }
     },
   }
