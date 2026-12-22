@@ -120,8 +120,10 @@ About 30 a second normally, 15 when Reduced.
 - `seq` increases by 1 per frame. The receiver drops any frame older than the last one it applied.
 - `t` is the sender's capture time in milliseconds. The two computers' clocks are not synchronised,
   so `t` alone does not give the one-way delay.
-- `joints` holds MediaPipe **world** landmarks: metres, origin at the hips. A joint with
-  `visibility` below 0.5 is hidden on the receiver, not guessed.
+- `joints` holds MediaPipe **world** landmarks: metres, origin at the hips, already converted
+  to the avatar's Y-up convention (`tracking` negates MediaPipe's Y, which points down, before
+  a frame is ever sent -- the receiver never needs to know MediaPipe's own convention). A joint
+  with `visibility` below 0.5 is hidden on the receiver, not guessed.
 - `head` is the head rotation as a quaternion `[x, y, z, w]`.
 - `face` maps blendshape names to scores from 0 to 1.
 
