@@ -17,10 +17,14 @@ export interface BodyDriver {
 // pure, stateless function of a single PoseFrame.
 export function createBodyDriver(): BodyDriver {
   const current = new Map<RetargetBoneName, Quaternion>()
+  // Each bone's last computed WORLD rotation, threaded back into
+  // computeBodyPose so a visible child still composes correctly against an
+  // invisible parent's real orientation instead of an identity fallback.
+  const worldRotations: Partial<Record<RetargetBoneName, Quaternion>> = {}
 
   return {
     update(vrm, frame) {
-      const targets = computeBodyPose(frame)
+      const targets = computeBodyPose(frame, worldRotations)
 
       for (const [bone, target] of Object.entries(targets) as [RetargetBoneName, Quaternion][]) {
         const boneNode = vrm.humanoid.getNormalizedBoneNode(bone)

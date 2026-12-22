@@ -75,7 +75,17 @@ interface Segment {
 // below 0.5 -- the caller should leave that bone at its last value, not
 // guess (see docs/protocol.md and the "hide joints with low visibility"
 // part of this task).
-export function computeBodyPose(frame: PoseFrame): Partial<Record<RetargetBoneName, Quaternion>> {
+export function computeBodyPose(
+  frame: PoseFrame,
+  // Carries each bone's last computed WORLD rotation across calls, so a
+  // child whose own segment is visible this frame still composes against
+  // its parent's real orientation when the parent's segment isn't visible
+  // this frame -- not an identity fallback, which would mispose the child
+  // (see the "parent first" retargeting rule). Mutated in place: the
+  // caller (bodyDriver, which already holds per-frame state) owns it and
+  // passes the same object back in on the next frame.
+  worldRotations: Partial<Record<RetargetBoneName, Quaternion>> = {},
+): Partial<Record<RetargetBoneName, Quaternion>> {
   const joints = frame.joints
 
   function midpointOf(a: Joint | undefined, b: Joint | undefined): Vector3 | undefined {
@@ -177,7 +187,6 @@ export function computeBodyPose(frame: PoseFrame): Partial<Record<RetargetBoneNa
   ]
 
   const localRotations: Partial<Record<RetargetBoneName, Quaternion>> = {}
-  const worldRotations: Partial<Record<RetargetBoneName, Quaternion>> = {}
 
   for (const segment of segments) {
     if (!segment.observedFrom || !segment.observedTo) continue
