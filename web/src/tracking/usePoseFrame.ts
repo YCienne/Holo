@@ -55,17 +55,31 @@ export function usePoseFrame(
       ) {
         lastVideoTime = video.currentTime
         const now = performance.now()
-        // Both detectors run against the same video frame in this tick, so
-        // the body pose and head/face data they return line up in time.
-        const poseResult = poseLandmarker.detectForVideo(video, now)
-        const faceResult = faceLandmarker.detectForVideo(video, now)
-        const poseFrame = buildPoseFrame(seqRef.current, now, poseResult, faceResult)
-        seqRef.current += 1
-        setFrame(poseFrame)
+        try {
+          // Both detectors run against the same video frame in this tick, so
+          // the body pose and head/face data they return line up in time.
+          const poseResult = poseLandmarker.detectForVideo(video, now)
+          const faceResult = faceLandmarker.detectForVideo(video, now)
+          const poseFrame = buildPoseFrame(seqRef.current, now, poseResult, faceResult)
+          seqRef.current += 1
+          setFrame(poseFrame)
 
-        if (now - lastLogTime > LOG_INTERVAL_MS) {
-          lastLogTime = now
-          console.log('[tracking] pose frame', poseFrame)
+          if (now - lastLogTime > LOG_INTERVAL_MS) {
+            lastLogTime = now
+            console.log('[tracking] pose frame', poseFrame)
+          }
+        } catch (detectionError: unknown) {
+          // A detector throwing (as opposed to returning no detection,
+          // which is normal and handled in buildPoseFrame) means something
+          // is genuinely broken -- the GPU context, say -- and is unlikely
+          // to recover on the next frame. Surface it and stop, the same
+          // way a startup failure does below, rather than silently retrying
+          // forever or masking a stalled avatar with no explanation.
+          if (!cancelled) {
+            setError(detectionError instanceof Error ? detectionError.message : 'Tracking failed')
+            setStatus('error')
+          }
+          return
         }
       }
       animationFrameId = requestAnimationFrame(detectFrame)
