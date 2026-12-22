@@ -201,8 +201,12 @@ These need a decision before the code that depends on them is written.
    (`web/src/shared/poseFrame.ts`) — fingers and legs-when-not-visible are not yet handled.
 2. **`pose` size:** all 52 blendshapes as named JSON is a few kilobytes per frame at 30 a second.
    Is that acceptable, or should values be rounded, sent as arrays or packed as binary?
-3. **`seq` restart:** does `seq` keep counting after hologram off and on, or after reconnecting?
-   If it restarts, the receiver must reset, or it will drop every new frame.
+3. ~~**`seq` restart:** does `seq` keep counting after hologram off and on, or after reconnecting?
+   If it restarts, the receiver must reset, or it will drop every new frame.~~ **Settled:** `seq`
+   keeps counting across a hologram pause and resume within the same call (`tracking/usePoseFrame`
+   does not reset it just because sending is paused). A genuine reconnect creates a new peer
+   connection and a new `sync` frame receiver (`web/src/sync/createFrameReceiver.ts`), which starts
+   tracking "last applied `seq`" from scratch, so no special resync handshake is needed.
 4. **`quality` meaning:** does it report what the sender is now sending, or ask the other side to
    send less?
 5. ~~**Who offers:** is the `peer-joined` receiver the right choice?~~ **Settled:** yes. Whoever
