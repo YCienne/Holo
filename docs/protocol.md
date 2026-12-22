@@ -137,10 +137,10 @@ The example shows only some joints and blendshapes.
   "head": [0.02, -0.11, 0.0, 0.994],
   "face": { "jawOpen": 0.41, "eyeBlinkLeft": 0.03, "eyeBlinkRight": 0.04 },
   "joints": {
-    "leftShoulder": { "x": 0.17, "y": -0.45, "z": -0.08, "visibility": 0.99 },
-    "rightShoulder": { "x": -0.17, "y": -0.45, "z": -0.07, "visibility": 0.99 },
-    "leftElbow": { "x": 0.29, "y": -0.22, "z": -0.05, "visibility": 0.93 },
-    "leftWrist": { "x": 0.33, "y": -0.02, "z": -0.14, "visibility": 0.31 }
+    "leftShoulder": { "x": 0.17, "y": 0.45, "z": -0.08, "visibility": 0.99 },
+    "rightShoulder": { "x": -0.17, "y": 0.45, "z": -0.07, "visibility": 0.99 },
+    "leftElbow": { "x": 0.29, "y": 0.22, "z": -0.05, "visibility": 0.93 },
+    "leftWrist": { "x": 0.33, "y": 0.02, "z": -0.14, "visibility": 0.31 }
   }
 }
 ```
