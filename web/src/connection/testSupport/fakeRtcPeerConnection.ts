@@ -1,6 +1,8 @@
 // A minimal stand-in for the browser's RTCPeerConnection and
 // RTCDataChannel, used only by this module's own tests -- jsdom has no
 // real WebRTC implementation.
+type DataChannelListener = (event: { data: unknown }) => void
+
 export class FakeRTCDataChannel {
   label: string
   readyState: RTCDataChannelState = 'connecting'
@@ -10,11 +12,24 @@ export class FakeRTCDataChannel {
   onmessage: ((event: { data: unknown }) => void) | null = null
   onopen: (() => void) | null = null
   onclose: (() => void) | null = null
+  private listeners: Partial<Record<string, DataChannelListener[]>> = {}
 
   constructor(label: string, options?: RTCDataChannelInit) {
     this.label = label
     this.ordered = options?.ordered ?? true
     this.maxRetransmits = options?.maxRetransmits ?? null
+  }
+
+  // Real data channels support both the on<event> property and
+  // addEventListener; some hooks use one, some the other, so this fake
+  // dispatches to both.
+  addEventListener(type: string, listener: DataChannelListener): void {
+    const forType = (this.listeners[type] ??= [])
+    forType.push(listener)
+  }
+
+  removeEventListener(type: string, listener: DataChannelListener): void {
+    this.listeners[type] = (this.listeners[type] ?? []).filter((candidate) => candidate !== listener)
   }
 
   send(data: unknown): void {
@@ -24,15 +39,18 @@ export class FakeRTCDataChannel {
   close(): void {
     this.readyState = 'closed'
     this.onclose?.()
+    for (const listener of this.listeners.close ?? []) listener({ data: undefined })
   }
 
   simulateOpen(): void {
     this.readyState = 'open'
     this.onopen?.()
+    for (const listener of this.listeners.open ?? []) listener({ data: undefined })
   }
 
   simulateMessage(data: unknown): void {
     this.onmessage?.({ data })
+    for (const listener of this.listeners.message ?? []) listener({ data })
   }
 }
 

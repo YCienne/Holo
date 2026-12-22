@@ -1,34 +1,73 @@
-import { useEffect, useRef } from 'react'
-import { AvatarScene } from './avatar'
-import { FrameRateCounter, SelfPreview, useFrameRate } from './call-ui'
-import { useCamera } from './media'
-import { usePoseFrame } from './tracking'
+import { useState } from 'react'
+import { CallEndedScreen, CallScreen, HomeScreen } from './call-ui'
+import SoloTrackingDemo from './SoloTrackingDemo'
 import './App.css'
 
-function App() {
-  const { stream, status, error } = useCamera()
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const tracking = usePoseFrame(videoRef, status === 'ready')
-  const fps = useFrameRate(tracking.frame?.seq ?? null)
+type Screen =
+  | { kind: 'home' }
+  | { kind: 'solo-demo' }
+  | { kind: 'call'; code: string }
+  | { kind: 'ended'; reason: string }
 
-  useEffect(() => {
-    const video = videoRef.current
-    if (video) {
-      video.srcObject = stream
-    }
-  }, [stream])
+function roomCodeFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get('room')
+}
+
+function isSoloDemoUrl(): boolean {
+  return new URLSearchParams(window.location.search).get('mode') === 'solo'
+}
+
+// A shareable link just encodes the room code in the URL -- no router
+// needed for a single-page app with this few states.
+function linkForRoom(code: string): string {
+  const url = new URL(window.location.href)
+  url.search = `?room=${code}`
+  return url.toString()
+}
+
+function initialScreen(): Screen {
+  const code = roomCodeFromUrl()
+  if (code) return { kind: 'call', code }
+  if (isSoloDemoUrl()) return { kind: 'solo-demo' }
+  return { kind: 'home' }
+}
+
+function App() {
+  const [screen, setScreen] = useState<Screen>(initialScreen)
+
+  function startCall(code: string): void {
+    window.history.pushState(null, '', linkForRoom(code))
+    setScreen({ kind: 'call', code })
+  }
+
+  function endCall(reason: string): void {
+    setScreen({ kind: 'ended', reason })
+  }
+
+  function goHome(): void {
+    window.history.pushState(null, '', window.location.pathname)
+    setScreen({ kind: 'home' })
+  }
+
+  if (screen.kind === 'solo-demo') {
+    return <SoloTrackingDemo />
+  }
+
+  if (screen.kind === 'call') {
+    return <CallScreen code={screen.code} link={linkForRoom(screen.code)} onEnded={endCall} />
+  }
+
+  if (screen.kind === 'ended') {
+    return <CallEndedScreen reason={screen.reason} onGoHome={goHome} />
+  }
 
   return (
-    <main className="camera-preview">
-      <h1>Holo</h1>
-      <p>Camera status: {status}</p>
-      <p>Tracking status: {tracking.status}</p>
-      {error && <p className="camera-preview__error">Camera error: {error}</p>}
-      {tracking.error && <p className="camera-preview__error">Tracking error: {tracking.error}</p>}
-      <AvatarScene poseFrame={tracking.frame} />
-      <FrameRateCounter fps={fps} />
-      <SelfPreview videoRef={videoRef} />
-    </main>
+    <>
+      <HomeScreen onStart={startCall} />
+      <p>
+        <a href="?mode=solo">Open the solo tracking demo</a>
+      </p>
+    </>
   )
 }
 
