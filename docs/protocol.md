@@ -134,10 +134,15 @@ About 30 a second normally, 15 when Reduced.
 - `seq` increases by 1 per frame. The receiver drops any frame older than the last one it applied.
 - `t` is the sender's capture time in milliseconds. The two computers' clocks are not synchronised,
   so `t` alone does not give the one-way delay.
-- `joints` holds MediaPipe **world** landmarks: metres, origin at the hips. A joint with
-  `visibility` below 0.5 is hidden on the receiver, not guessed.
+- `joints` holds MediaPipe **world** landmarks: metres, origin at the hips, already converted
+  to the avatar's Y-up convention (`tracking` negates MediaPipe's Y, which points down, before
+  a frame is ever sent -- the receiver never needs to know MediaPipe's own convention). A joint
+  with `visibility` below 0.5 is hidden on the receiver, not guessed.
 - `head` is the head rotation as a quaternion `[x, y, z, w]`.
-- `face` maps blendshape names to scores from 0 to 1.
+- `face` maps blendshape names to scores from 0 to 1. An empty `face` means the face landmarker
+  didn't detect a face this frame -- `head` is then a placeholder too, not a real measurement.
+  Like a low-visibility joint, the receiver eases the head and every expression back toward
+  neutral rather than treating either as measured.
 
 The example shows only some joints and blendshapes.
 
@@ -149,10 +154,10 @@ The example shows only some joints and blendshapes.
   "head": [0.02, -0.11, 0.0, 0.994],
   "face": { "jawOpen": 0.41, "eyeBlinkLeft": 0.03, "eyeBlinkRight": 0.04 },
   "joints": {
-    "leftShoulder": { "x": 0.17, "y": -0.45, "z": -0.08, "visibility": 0.99 },
-    "rightShoulder": { "x": -0.17, "y": -0.45, "z": -0.07, "visibility": 0.99 },
-    "leftElbow": { "x": 0.29, "y": -0.22, "z": -0.05, "visibility": 0.93 },
-    "leftWrist": { "x": 0.33, "y": -0.02, "z": -0.14, "visibility": 0.31 }
+    "leftShoulder": { "x": 0.17, "y": 0.45, "z": -0.08, "visibility": 0.99 },
+    "rightShoulder": { "x": -0.17, "y": 0.45, "z": -0.07, "visibility": 0.99 },
+    "leftElbow": { "x": 0.29, "y": 0.22, "z": -0.05, "visibility": 0.93 },
+    "leftWrist": { "x": 0.33, "y": 0.02, "z": -0.14, "visibility": 0.31 }
   }
 }
 ```

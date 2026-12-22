@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { VRM } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
 import { createBodyDriver } from './bodyDriver'
-import { applyFaceFrame } from './faceDriver'
+import { createFaceDriver } from './faceDriver'
 import { computeIdleSpineRotation, IDLE_TIMEOUT_MS } from './idleLoop'
 import { useVrm } from './useVrm'
 
@@ -23,9 +23,11 @@ function CameraTarget() {
 }
 
 function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
-  // The body driver holds per-bone smoothing state, so it must stay the
-  // same instance across frames for one VRM (a fresh one per VRM load).
+  // Both drivers hold per-bone/per-expression smoothing state, so they
+  // must stay the same instance across frames for one VRM (a fresh pair
+  // per VRM load).
   const bodyDriver = useMemo(() => createBodyDriver(), [])
+  const faceDriver = useMemo(() => createFaceDriver(), [])
 
   // Tracks when a genuinely NEW frame last arrived (by seq, not just a
   // re-render with the same frame) so we know how long the feed has been
@@ -36,7 +38,10 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
 
   // Pose data is applied before vrm.update(delta), which propagates the
   // normalized bone rotations we set to the raw skeleton and advances
-  // spring bones / look-at.
+  // spring bones / look-at. Body retargeting runs first: faceDriver reads
+  // the head bone's parent's live world rotation to compose the head
+  // correctly, which only reflects this frame's pose once bodyDriver has
+  // set it.
   useFrame((_state, delta) => {
     const now = performance.now()
     if (lastFrameTimeRef.current === null) lastFrameTimeRef.current = now
@@ -46,8 +51,8 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
     }
 
     if (poseFrame && now - lastFrameTimeRef.current < IDLE_TIMEOUT_MS) {
-      applyFaceFrame(vrm, poseFrame)
       bodyDriver.update(vrm, poseFrame)
+      faceDriver.update(vrm, poseFrame)
       idleElapsedRef.current = 0
     } else {
       // No new frames in a while: breathe gently instead of freezing.
