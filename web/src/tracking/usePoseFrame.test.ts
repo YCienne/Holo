@@ -334,22 +334,26 @@ describe('usePoseFrame', () => {
       wasmLoaderPath: '/wasm/vision_wasm_internal.js',
       wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
     })
-    vi.mocked(PoseLandmarker.createFromOptions).mockImplementation((_vision, options) =>
-      options.baseOptions?.delegate === 'GPU'
-        ? Promise.reject(new Error('GPU not supported'))
-        : Promise.resolve({
-            detectForVideo: vi.fn().mockReturnValue(fakePoseResult()),
-            close: vi.fn(),
-          } as unknown as PoseLandmarker),
-    )
-    vi.mocked(FaceLandmarker.createFromOptions).mockImplementation((_vision, options) =>
-      options.baseOptions?.delegate === 'GPU'
-        ? Promise.reject(new Error('GPU not supported'))
-        : Promise.resolve({
-            detectForVideo: vi.fn().mockReturnValue(fakeFaceResult()),
-            close: vi.fn(),
-          } as unknown as FaceLandmarker),
-    )
+    vi.mocked(PoseLandmarker.createFromOptions).mockImplementation((_vision, options) => {
+      if (options.baseOptions?.delegate === 'GPU') return Promise.reject(new Error('GPU not supported'))
+      if (options.baseOptions?.delegate !== 'CPU') {
+        throw new Error(`unexpected delegate: ${String(options.baseOptions?.delegate)}`)
+      }
+      return Promise.resolve({
+        detectForVideo: vi.fn().mockReturnValue(fakePoseResult()),
+        close: vi.fn(),
+      } as unknown as PoseLandmarker)
+    })
+    vi.mocked(FaceLandmarker.createFromOptions).mockImplementation((_vision, options) => {
+      if (options.baseOptions?.delegate === 'GPU') return Promise.reject(new Error('GPU not supported'))
+      if (options.baseOptions?.delegate !== 'CPU') {
+        throw new Error(`unexpected delegate: ${String(options.baseOptions?.delegate)}`)
+      }
+      return Promise.resolve({
+        detectForVideo: vi.fn().mockReturnValue(fakeFaceResult()),
+        close: vi.fn(),
+      } as unknown as FaceLandmarker)
+    })
     const videoRef = { current: fakeVideo() }
 
     const { result } = renderHook(() => usePoseFrame(videoRef, true))
@@ -360,5 +364,58 @@ describe('usePoseFrame', () => {
     expect(result.current.error).toBeNull()
     expect(vi.mocked(PoseLandmarker.createFromOptions)).toHaveBeenCalledTimes(2)
     expect(vi.mocked(FaceLandmarker.createFromOptions)).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not start a CPU retry once the effect has already been cancelled', async () => {
+    stubAnimationFrame()
+    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
+      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
+      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
+    })
+    const poseGpuControl: { reject: ((error: Error) => void) | null } = { reject: null }
+    vi.mocked(PoseLandmarker.createFromOptions).mockImplementation((_vision, options) => {
+      if (options.baseOptions?.delegate === 'GPU') {
+        return new Promise((_resolve, reject) => {
+          poseGpuControl.reject = reject
+        })
+      }
+      throw new Error('CPU retry should not have been attempted')
+    })
+    vi.mocked(FaceLandmarker.createFromOptions).mockResolvedValue({
+      detectForVideo: vi.fn().mockReturnValue(fakeFaceResult()),
+      close: vi.fn(),
+    } as unknown as FaceLandmarker)
+    const videoRef = { current: fakeVideo() }
+
+    const { unmount } = renderHook(() => usePoseFrame(videoRef, true))
+    unmount()
+    poseGpuControl.reject?.(new Error('GPU not supported'))
+
+    // Let the rejection's continuation run. If it incorrectly started a
+    // CPU retry, createFromOptions would have been called a second time.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(vi.mocked(PoseLandmarker.createFromOptions)).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes a landmarker that already created successfully even if its sibling never settles', async () => {
+    stubAnimationFrame()
+    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
+      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
+      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
+    })
+    const closePose = vi.fn()
+    vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({
+      detectForVideo: vi.fn().mockReturnValue(fakePoseResult()),
+      close: closePose,
+    } as unknown as PoseLandmarker)
+    vi.mocked(FaceLandmarker.createFromOptions).mockReturnValue(new Promise(() => {}))
+    const videoRef = { current: fakeVideo() }
+
+    const { unmount } = renderHook(() => usePoseFrame(videoRef, true))
+    unmount()
+
+    await waitFor(() => {
+      expect(closePose).toHaveBeenCalledTimes(1)
+    })
   })
 })

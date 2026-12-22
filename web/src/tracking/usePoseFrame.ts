@@ -28,15 +28,20 @@ const LOG_INTERVAL_MS = 500
 
 // Not every browser/device can initialize the GPU delegate. Retrying on
 // CPU -- slower, but far more broadly supported -- means a GPU failure
-// doesn't stop tracking from starting at all.
-async function createPoseLandmarker(vision: WasmFileset): Promise<PoseLandmarker> {
+// doesn't stop tracking from starting at all. isCancelled is checked
+// before starting the CPU retry so a disabled/unmounted effect doesn't
+// go on to load a model nobody wants anymore (and potentially contend
+// with a newer tracking attempt's own model load).
+async function createPoseLandmarker(vision: WasmFileset, isCancelled: () => boolean): Promise<PoseLandmarker> {
   try {
     return await PoseLandmarker.createFromOptions(vision, {
       baseOptions: { modelAssetPath: POSE_MODEL_ASSET_PATH, delegate: 'GPU' },
       runningMode: 'VIDEO',
       numPoses: 1,
     })
-  } catch {
+  } catch (gpuError) {
+    if (isCancelled()) throw gpuError
+    console.warn('[tracking] GPU delegate unavailable for the pose landmarker, retrying on CPU', gpuError)
     return PoseLandmarker.createFromOptions(vision, {
       baseOptions: { modelAssetPath: POSE_MODEL_ASSET_PATH, delegate: 'CPU' },
       runningMode: 'VIDEO',
@@ -45,7 +50,7 @@ async function createPoseLandmarker(vision: WasmFileset): Promise<PoseLandmarker
   }
 }
 
-async function createFaceLandmarker(vision: WasmFileset): Promise<FaceLandmarker> {
+async function createFaceLandmarker(vision: WasmFileset, isCancelled: () => boolean): Promise<FaceLandmarker> {
   try {
     return await FaceLandmarker.createFromOptions(vision, {
       baseOptions: { modelAssetPath: FACE_MODEL_ASSET_PATH, delegate: 'GPU' },
@@ -54,7 +59,9 @@ async function createFaceLandmarker(vision: WasmFileset): Promise<FaceLandmarker
       outputFaceBlendshapes: true,
       outputFacialTransformationMatrixes: true,
     })
-  } catch {
+  } catch (gpuError) {
+    if (isCancelled()) throw gpuError
+    console.warn('[tracking] GPU delegate unavailable for the face landmarker, retrying on CPU', gpuError)
     return FaceLandmarker.createFromOptions(vision, {
       baseOptions: { modelAssetPath: FACE_MODEL_ASSET_PATH, delegate: 'CPU' },
       runningMode: 'VIDEO',
@@ -137,8 +144,28 @@ export function usePoseFrame(
 
     async function start() {
       const vision = await FilesetResolver.forVisionTasks(WASM_BASE_PATH)
-      const posePromise = createPoseLandmarker(vision)
-      const facePromise = createFaceLandmarker(vision)
+      const posePromise = createPoseLandmarker(vision, () => cancelled)
+      const facePromise = createFaceLandmarker(vision, () => cancelled)
+
+      // Several independent checks below may all decide to close the same
+      // landmarker (effect cancelled, sibling failed, ...); close idempotently
+      // so whichever notices first wins and the rest are no-ops.
+      const closedLandmarkers = new WeakSet<{ close(): void }>()
+      function closeOnce(landmarker: { close(): void }) {
+        if (!closedLandmarkers.has(landmarker)) {
+          closedLandmarkers.add(landmarker)
+          landmarker.close()
+        }
+      }
+
+      // If the effect is disabled/unmounted while a landmarker is still
+      // being created, close it as soon as it does fulfill -- independent
+      // of whether its sibling ever settles. Otherwise, if the sibling's
+      // CPU retry hangs or is simply slow, this one would stay open with
+      // nothing left to use it until the sibling finally settles (see the
+      // allSettled check below), or indefinitely if it never does.
+      posePromise.then((pose) => { if (cancelled) closeOnce(pose) }).catch(() => {})
+      facePromise.then((face) => { if (cancelled) closeOnce(face) }).catch(() => {})
 
       // Promise.all rejects as soon as either creation rejects, without
       // waiting for the slower one to settle -- unlike allSettled, which
@@ -151,18 +178,18 @@ export function usePoseFrame(
       // instead of leaking it.
       void Promise.allSettled([posePromise, facePromise]).then(([poseOutcome, faceOutcome]) => {
         if (poseOutcome.status === 'rejected' && faceOutcome.status === 'fulfilled') {
-          faceOutcome.value.close()
+          closeOnce(faceOutcome.value)
         }
         if (faceOutcome.status === 'rejected' && poseOutcome.status === 'fulfilled') {
-          poseOutcome.value.close()
+          closeOnce(poseOutcome.value)
         }
       })
 
       const [createdPose, createdFace] = await Promise.all([posePromise, facePromise])
 
       if (cancelled) {
-        createdPose.close()
-        createdFace.close()
+        closeOnce(createdPose)
+        closeOnce(createdFace)
         return
       }
       poseLandmarker = createdPose
