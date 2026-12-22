@@ -135,4 +135,27 @@ describe('CallScreen', () => {
       expect(onEnded).toHaveBeenCalledWith('The other person ended the call')
     })
   })
+
+  it('shows a tracking error so a frozen avatar is explained, not silent', async () => {
+    const detectForVideo = vi.fn().mockImplementation(() => {
+      throw new Error('GPU context lost')
+    })
+    vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({
+      detectForVideo,
+      close: vi.fn(),
+    } as unknown as PoseLandmarker)
+    render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={vi.fn()} />)
+    await connectCall()
+
+    const video = document.querySelector('video')
+    if (video) {
+      Object.defineProperty(video, 'readyState', { value: 2, configurable: true })
+      Object.defineProperty(video, 'currentTime', { value: 1, configurable: true })
+    }
+    act(() => {
+      vi.mocked(requestAnimationFrame).mock.calls.at(-1)?.[0]?.(0)
+    })
+
+    expect(await screen.findByText('GPU context lost')).toBeInTheDocument()
+  })
 })

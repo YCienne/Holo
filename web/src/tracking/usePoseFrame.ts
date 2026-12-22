@@ -74,11 +74,18 @@ export function usePoseFrame(
           // is genuinely broken -- the GPU context, say -- and is unlikely
           // to recover on the next frame. Surface it and stop, the same
           // way a startup failure does below, rather than silently retrying
-          // forever or masking a stalled avatar with no explanation.
+          // forever or masking a stalled avatar with no explanation. Close
+          // both landmarkers here too: the loop stopping means effect
+          // cleanup (which would otherwise close them) won't run until
+          // tracking is disabled or the component unmounts.
           if (!cancelled) {
             setError(detectionError instanceof Error ? detectionError.message : 'Tracking failed')
             setStatus('error')
           }
+          poseLandmarker.close()
+          faceLandmarker.close()
+          poseLandmarker = null
+          faceLandmarker = null
           return
         }
       }
@@ -110,6 +117,7 @@ export function usePoseFrame(
       poseLandmarker = createdPose
       faceLandmarker = createdFace
       setStatus('tracking')
+      setError(null) // clear a previous attempt's error, if this is a retry
       detectFrame()
     }
 
