@@ -151,8 +151,10 @@ Measure frame rate and delay instead of guessing, and report the numbers to me.
  
 ## Git
  
-- One branch per phase: `phase-1`, `phase-2`, and so on, created from `main`. Stay on the current phase branch.
-- Commit once I've approved a task. When I approve a phase's gate, merge the phase branch into `main` and ask before pushing.
+- One branch per phase: `phase-1`, `phase-2`, and so on, created from `main`.
+- One branch per task within a phase, created from the phase branch (for example `phase-2/hologram-toggle`), so each task can be monitored on its own. Commit the task there once I've approved it, push, and open a PR into the phase branch; merge it before branching for the next task.
+- Whenever you push any branch to the remote, open a PR for it (into the branch it was created from, or into `main` for a phase branch whose gate I've approved).
+- When I approve a phase's gate, merge the phase branch into `main` and ask before pushing.
 - Commit messages use the form `area: what changed`, for example `tracking: add face blendshapes to PoseFrame`.
 - Never commit `.env` files, test avatars with unclear licences, or build output.
 - No AI attribution anywhere: commit messages, PR descriptions, and code comments must never include `Co-Authored-By: Claude`, "Generated with Claude Code", or similar lines. I am the only author and contributor on this repo.
