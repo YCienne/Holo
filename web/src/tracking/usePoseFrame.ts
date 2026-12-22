@@ -14,9 +14,12 @@ export interface PoseTrackingState {
 
 // The WASM runtime and both model files are self-hosted (see web/public/wasm
 // and web/public/models) rather than fetched from Google's CDN at startup.
-const WASM_BASE_PATH = '/wasm'
-const POSE_MODEL_ASSET_PATH = '/models/pose_landmarker_lite.task'
-const FACE_MODEL_ASSET_PATH = '/models/face_landmarker.task'
+// Built from BASE_URL (which Vite always ends with a slash), not a
+// hardcoded leading slash, so these still resolve if the app is ever
+// served under a path prefix instead of the domain root.
+const WASM_BASE_PATH = `${import.meta.env.BASE_URL}wasm`
+const POSE_MODEL_ASSET_PATH = `${import.meta.env.BASE_URL}models/pose_landmarker_lite.task`
+const FACE_MODEL_ASSET_PATH = `${import.meta.env.BASE_URL}models/face_landmarker.task`
 
 // Detection runs on every video frame, but logging every frame would flood
 // the console. This just throttles what we print, not the tracking itself.

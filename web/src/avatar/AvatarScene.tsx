@@ -7,7 +7,10 @@ import { createFaceDriver } from './faceDriver'
 import { computeIdleSpineRotation, IDLE_TIMEOUT_MS } from './idleLoop'
 import { useVrm } from './useVrm'
 
-const AVATAR_URL = '/avatars/test.vrm'
+// Built from BASE_URL (which Vite always ends with a slash), not a
+// hardcoded leading slash, so this still resolves if the app is ever
+// served under a path prefix instead of the domain root.
+const AVATAR_URL = `${import.meta.env.BASE_URL}avatars/test.vrm`
 
 // Roughly the vertical centre of the test rig (hips at 0.9m, head top
 // around 1.6m), so the default camera frames the whole figure instead of
