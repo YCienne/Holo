@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { VRM } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
 import { createBodyDriver } from './bodyDriver'
 import { applyFaceFrame } from './faceDriver'
+import { computeIdleSpineRotation, IDLE_TIMEOUT_MS } from './idleLoop'
 import { useVrm } from './useVrm'
 
 const AVATAR_URL = '/avatars/test.vrm'
@@ -26,14 +27,35 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
   // same instance across frames for one VRM (a fresh one per VRM load).
   const bodyDriver = useMemo(() => createBodyDriver(), [])
 
+  // Tracks when a genuinely NEW frame last arrived (by seq, not just a
+  // re-render with the same frame) so we know how long the feed has been
+  // silent -- e.g. hologram paused, or Frozen on a weak connection.
+  const lastFrameSeqRef = useRef<number | null>(null)
+  const lastFrameTimeRef = useRef<number | null>(null)
+  const idleElapsedRef = useRef<number>(0)
+
   // Pose data is applied before vrm.update(delta), which propagates the
   // normalized bone rotations we set to the raw skeleton and advances
   // spring bones / look-at.
   useFrame((_state, delta) => {
-    if (poseFrame) {
+    const now = performance.now()
+    if (lastFrameTimeRef.current === null) lastFrameTimeRef.current = now
+    if (poseFrame && poseFrame.seq !== lastFrameSeqRef.current) {
+      lastFrameSeqRef.current = poseFrame.seq
+      lastFrameTimeRef.current = now
+    }
+
+    if (poseFrame && now - lastFrameTimeRef.current < IDLE_TIMEOUT_MS) {
       applyFaceFrame(vrm, poseFrame)
       bodyDriver.update(vrm, poseFrame)
+      idleElapsedRef.current = 0
+    } else {
+      // No new frames in a while: breathe gently instead of freezing.
+      idleElapsedRef.current += delta
+      const spineNode = vrm.humanoid.getNormalizedBoneNode('spine')
+      spineNode?.quaternion.copy(computeIdleSpineRotation(idleElapsedRef.current))
     }
+
     vrm.update(delta)
   })
   return <primitive object={vrm.scene} />
