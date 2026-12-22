@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
+import type { WasmFileset } from '@mediapipe/tasks-vision'
 import type { PoseFrame } from '../shared'
 import { buildPoseFrame } from './poseFrame'
 
@@ -24,6 +25,45 @@ const FACE_MODEL_ASSET_PATH = `${import.meta.env.BASE_URL}models/face_landmarker
 // Detection runs on every video frame, but logging every frame would flood
 // the console. This just throttles what we print, not the tracking itself.
 const LOG_INTERVAL_MS = 500
+
+// Not every browser/device can initialize the GPU delegate. Retrying on
+// CPU -- slower, but far more broadly supported -- means a GPU failure
+// doesn't stop tracking from starting at all.
+async function createPoseLandmarker(vision: WasmFileset): Promise<PoseLandmarker> {
+  try {
+    return await PoseLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: POSE_MODEL_ASSET_PATH, delegate: 'GPU' },
+      runningMode: 'VIDEO',
+      numPoses: 1,
+    })
+  } catch {
+    return PoseLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: POSE_MODEL_ASSET_PATH, delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      numPoses: 1,
+    })
+  }
+}
+
+async function createFaceLandmarker(vision: WasmFileset): Promise<FaceLandmarker> {
+  try {
+    return await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: FACE_MODEL_ASSET_PATH, delegate: 'GPU' },
+      runningMode: 'VIDEO',
+      numFaces: 1,
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
+    })
+  } catch {
+    return FaceLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: FACE_MODEL_ASSET_PATH, delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      numFaces: 1,
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
+    })
+  }
+}
 
 export function usePoseFrame(
   videoRef: RefObject<HTMLVideoElement | null>,
@@ -97,38 +137,26 @@ export function usePoseFrame(
 
     async function start() {
       const vision = await FilesetResolver.forVisionTasks(WASM_BASE_PATH)
-      const posePromise = PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: POSE_MODEL_ASSET_PATH, delegate: 'GPU' },
-        runningMode: 'VIDEO',
-        numPoses: 1,
-      })
-      const facePromise = FaceLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: FACE_MODEL_ASSET_PATH, delegate: 'GPU' },
-        runningMode: 'VIDEO',
-        numFaces: 1,
-        outputFaceBlendshapes: true,
-        outputFacialTransformationMatrixes: true,
-      })
+      const posePromise = createPoseLandmarker(vision)
+      const facePromise = createFaceLandmarker(vision)
 
       // Promise.all rejects as soon as either creation rejects, without
       // waiting for the slower one to settle -- unlike allSettled, which
       // would leave status stuck on 'loading' until both settle (possibly
       // forever, if the slower one never does), and would report whichever
       // of the two we happened to check first rather than whichever
-      // actually failed first. `failed` is set directly off each promise's
-      // own rejection (not derived from Promise.all's result, which would
-      // run too late to catch a winner that settles around the same time
-      // as the loser), so that if the other promise goes on to fulfill, it
-      // gets closed instead of leaked.
-      let failed = false
-      posePromise.catch(() => {
-        failed = true
+      // actually failed first. Once both have genuinely settled -- checked
+      // separately, in the background, so it doesn't delay the fail-fast
+      // path below -- close whichever one succeeded if the other failed,
+      // instead of leaking it.
+      void Promise.allSettled([posePromise, facePromise]).then(([poseOutcome, faceOutcome]) => {
+        if (poseOutcome.status === 'rejected' && faceOutcome.status === 'fulfilled') {
+          faceOutcome.value.close()
+        }
+        if (faceOutcome.status === 'rejected' && poseOutcome.status === 'fulfilled') {
+          poseOutcome.value.close()
+        }
       })
-      facePromise.catch(() => {
-        failed = true
-      })
-      posePromise.then((pose) => { if (failed) pose.close() }).catch(() => {})
-      facePromise.then((face) => { if (failed) face.close() }).catch(() => {})
 
       const [createdPose, createdFace] = await Promise.all([posePromise, facePromise])
 

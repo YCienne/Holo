@@ -327,4 +327,38 @@ describe('usePoseFrame', () => {
     // pose's, even though pose is created first in source order.
     expect(result.current.error).toBe('face model load failed')
   })
+
+  it('retries on the CPU delegate when the GPU delegate fails to initialize for either landmarker', async () => {
+    stubAnimationFrame()
+    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
+      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
+      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
+    })
+    vi.mocked(PoseLandmarker.createFromOptions).mockImplementation((_vision, options) =>
+      options.baseOptions?.delegate === 'GPU'
+        ? Promise.reject(new Error('GPU not supported'))
+        : Promise.resolve({
+            detectForVideo: vi.fn().mockReturnValue(fakePoseResult()),
+            close: vi.fn(),
+          } as unknown as PoseLandmarker),
+    )
+    vi.mocked(FaceLandmarker.createFromOptions).mockImplementation((_vision, options) =>
+      options.baseOptions?.delegate === 'GPU'
+        ? Promise.reject(new Error('GPU not supported'))
+        : Promise.resolve({
+            detectForVideo: vi.fn().mockReturnValue(fakeFaceResult()),
+            close: vi.fn(),
+          } as unknown as FaceLandmarker),
+    )
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('tracking')
+    })
+    expect(result.current.error).toBeNull()
+    expect(vi.mocked(PoseLandmarker.createFromOptions)).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(FaceLandmarker.createFromOptions)).toHaveBeenCalledTimes(2)
+  })
 })
