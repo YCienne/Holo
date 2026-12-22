@@ -84,7 +84,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
     setMuted((value) => !value)
   }
 
-  const errorMessage = camera.error ?? microphone.error
+  const errorMessage = camera.error ?? microphone.error ?? tracking.error
 
   if (call.status === 'error' || call.status === 'room-full' || call.status === 'ended') {
     // onEnded (above) is about to swap this screen out; render nothing

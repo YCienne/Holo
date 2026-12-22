@@ -31,11 +31,12 @@ describe('usePoseFrame', () => {
   let detectFace: ReturnType<typeof vi.fn>
   let closePose: ReturnType<typeof vi.fn>
   let closeFace: ReturnType<typeof vi.fn>
+  let requestAnimationFrame: ReturnType<typeof vi.fn>
   let cancelAnimationFrame: ReturnType<typeof vi.fn>
 
   function stubAnimationFrame() {
     rafCallback = null
-    const requestAnimationFrame = vi.fn((cb: FrameRequestCallback) => {
+    requestAnimationFrame = vi.fn((cb: FrameRequestCallback) => {
       rafCallback = cb
       return 1
     })
@@ -178,6 +179,71 @@ describe('usePoseFrame', () => {
     expect(cancelAnimationFrame).toHaveBeenCalledWith(1)
     expect(closePose).toHaveBeenCalledTimes(1)
     expect(closeFace).toHaveBeenCalledTimes(1)
+  })
+
+  it('surfaces an error and stops the loop when a detector throws mid-frame', async () => {
+    stubAnimationFrame()
+    stubLandmarkers()
+    const video = fakeVideo()
+    const videoRef = { current: video }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+    await waitFor(() => {
+      expect(result.current.status).toBe('tracking')
+    })
+
+    detectPose.mockImplementation(() => {
+      throw new Error('GPU context lost')
+    })
+    video.currentTime = 1
+    rafCallback?.(0)
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('error')
+    })
+    expect(result.current.error).toBe('GPU context lost')
+    // The loop doesn't reschedule itself after an error: the request that
+    // was already pending (from the successful frame before this one) is
+    // the last one made.
+    expect(requestAnimationFrame).toHaveBeenCalledTimes(1)
+    // Both landmarkers are closed on the failure path too, not just on
+    // unmount/disable -- otherwise they'd leak for as long as the
+    // component stays mounted and enabled after the loop has already died.
+    expect(closePose).toHaveBeenCalledTimes(1)
+    expect(closeFace).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears a previous error once tracking is disabled and successfully re-enabled', async () => {
+    stubAnimationFrame()
+    stubLandmarkers()
+    const video = fakeVideo()
+    const videoRef = { current: video }
+
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => usePoseFrame(videoRef, enabled),
+      { initialProps: { enabled: true } },
+    )
+    await waitFor(() => {
+      expect(result.current.status).toBe('tracking')
+    })
+
+    detectPose.mockImplementation(() => {
+      throw new Error('GPU context lost')
+    })
+    video.currentTime = 1
+    rafCallback?.(0)
+    await waitFor(() => {
+      expect(result.current.error).toBe('GPU context lost')
+    })
+
+    detectPose.mockReturnValue(fakePoseResult())
+    rerender({ enabled: false }) // disable
+    rerender({ enabled: true }) // and successfully retry
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('tracking')
+    })
+    expect(result.current.error).toBeNull()
   })
 
   it('surfaces an error when the model fails to load', async () => {
