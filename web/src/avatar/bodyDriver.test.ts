@@ -124,11 +124,13 @@ describe('createBodyDriver', () => {
       }),
     )
 
-    // The arm's new target is the inverse of spine's ACTUAL rendered
-    // rotation carried over from frame 1 (still only 30% smoothed) -- not
-    // the inverse of spine's full, unsmoothed target. The arm then slerps
-    // 30% of the way from where IT rendered after frame 1 toward that.
-    const expectedArmAfterFrame2 = armAfterFrame1.clone().slerp(spineAfterFrame1.clone().invert(), BODY_SMOOTHING_FACTOR)
+    // Spine itself eases one more step toward rest this frame (it has no
+    // target now). The arm's new target is the inverse of THAT -- spine's
+    // actual rendered rotation as of the end of THIS frame, not frame 1's
+    // -- otherwise the arm would compose against a parent rotation one
+    // easing step stale.
+    const spineAfterFrame2 = spineAfterFrame1.clone().slerp(new Quaternion(), BODY_SMOOTHING_FACTOR)
+    const expectedArmAfterFrame2 = armAfterFrame1.clone().slerp(spineAfterFrame2.clone().invert(), BODY_SMOOTHING_FACTOR)
     const armAfterFrame2 = boneNodes.get('leftUpperArm')?.quaternion
 
     expect(armAfterFrame2?.angleTo(expectedArmAfterFrame2)).toBeCloseTo(0, 4)
