@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
 import type { PoseFrame } from '../shared'
@@ -29,6 +29,10 @@ export function usePoseFrame(
   const [status, setStatus] = useState<PoseTrackingStatus>('loading')
   const [frame, setFrame] = useState<PoseFrame | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Lives outside the effect so seq keeps counting across a hologram
+  // pause/resume (each toggle tears this effect down and restarts it),
+  // matching docs/protocol.md: seq never goes backwards within one call.
+  const seqRef = useRef(0)
 
   useEffect(() => {
     if (!enabled) return
@@ -37,7 +41,6 @@ export function usePoseFrame(
     let animationFrameId = 0
     let lastVideoTime = -1
     let lastLogTime = 0
-    let seq = 0
     let poseLandmarker: PoseLandmarker | null = null
     let faceLandmarker: FaceLandmarker | null = null
 
@@ -56,8 +59,8 @@ export function usePoseFrame(
         // the body pose and head/face data they return line up in time.
         const poseResult = poseLandmarker.detectForVideo(video, now)
         const faceResult = faceLandmarker.detectForVideo(video, now)
-        const poseFrame = buildPoseFrame(seq, now, poseResult, faceResult)
-        seq += 1
+        const poseFrame = buildPoseFrame(seqRef.current, now, poseResult, faceResult)
+        seqRef.current += 1
         setFrame(poseFrame)
 
         if (now - lastLogTime > LOG_INTERVAL_MS) {

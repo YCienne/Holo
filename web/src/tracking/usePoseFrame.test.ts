@@ -114,6 +114,36 @@ describe('usePoseFrame', () => {
     })
   })
 
+  it('keeps seq counting across a hologram pause and resume instead of restarting at 0', async () => {
+    stubAnimationFrame()
+    stubLandmarkers()
+    const video = fakeVideo()
+    const videoRef = { current: video }
+
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => usePoseFrame(videoRef, enabled),
+      { initialProps: { enabled: true } },
+    )
+    await waitFor(() => {
+      expect(result.current.frame?.seq).toBe(0)
+    })
+    video.currentTime = 1
+    rafCallback?.(0)
+    await waitFor(() => {
+      expect(result.current.frame?.seq).toBe(1)
+    })
+
+    rerender({ enabled: false }) // hologram off: tracking stops
+    rerender({ enabled: true }) // hologram on again: tracking restarts
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('tracking')
+    })
+    await waitFor(() => {
+      expect(result.current.frame?.seq).toBe(2)
+    })
+  })
+
   it('skips re-detecting a video frame that has not advanced', async () => {
     stubAnimationFrame()
     stubLandmarkers()
