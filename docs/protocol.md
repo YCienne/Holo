@@ -125,7 +125,10 @@ About 30 a second normally, 15 when Reduced.
   a frame is ever sent -- the receiver never needs to know MediaPipe's own convention). A joint
   with `visibility` below 0.5 is hidden on the receiver, not guessed.
 - `head` is the head rotation as a quaternion `[x, y, z, w]`.
-- `face` maps blendshape names to scores from 0 to 1.
+- `face` maps blendshape names to scores from 0 to 1. An empty `face` means the face landmarker
+  didn't detect a face this frame -- `head` is then a placeholder too, not a real measurement.
+  Like a low-visibility joint, the receiver eases the head and every expression back toward
+  neutral rather than treating either as measured.
 
 The example shows only some joints and blendshapes.
 

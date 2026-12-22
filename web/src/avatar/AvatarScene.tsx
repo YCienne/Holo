@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { VRM } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
 import { createBodyDriver } from './bodyDriver'
-import { applyFaceFrame } from './faceDriver'
+import { createFaceDriver } from './faceDriver'
 import { useVrm } from './useVrm'
 
 const AVATAR_URL = '/avatars/test.vrm'
@@ -22,19 +22,22 @@ function CameraTarget() {
 }
 
 function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
-  // The body driver holds per-bone smoothing state, so it must stay the
-  // same instance across frames for one VRM (a fresh one per VRM load).
+  // Both drivers hold per-bone/per-expression smoothing state, so they
+  // must stay the same instance across frames for one VRM (a fresh pair
+  // per VRM load).
   const bodyDriver = useMemo(() => createBodyDriver(), [])
+  const faceDriver = useMemo(() => createFaceDriver(), [])
 
   // Pose data is applied before vrm.update(delta), which propagates the
   // normalized bone rotations we set to the raw skeleton and advances
-  // spring bones / look-at. Body retargeting runs first: applyFaceFrame
-  // reads neck's live world rotation to compose the head correctly, which
-  // only reflects this frame's pose once bodyDriver has set it.
+  // spring bones / look-at. Body retargeting runs first: faceDriver reads
+  // the head bone's parent's live world rotation to compose the head
+  // correctly, which only reflects this frame's pose once bodyDriver has
+  // set it.
   useFrame((_state, delta) => {
     if (poseFrame) {
       bodyDriver.update(vrm, poseFrame)
-      applyFaceFrame(vrm, poseFrame)
+      faceDriver.update(vrm, poseFrame)
     }
     vrm.update(delta)
   })
