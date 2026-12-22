@@ -258,4 +258,27 @@ describe('usePoseFrame', () => {
     })
     expect(result.current.error).toBe('WASM load failed')
   })
+
+  it('closes the landmarker that did create successfully when the other one fails to load', async () => {
+    stubAnimationFrame()
+    const closePose = vi.fn()
+    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
+      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
+      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
+    })
+    vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({
+      detectForVideo: vi.fn(),
+      close: closePose,
+    } as unknown as PoseLandmarker)
+    vi.mocked(FaceLandmarker.createFromOptions).mockRejectedValue(new Error('face model load failed'))
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('error')
+    })
+    expect(result.current.error).toBe('face model load failed')
+    expect(closePose).toHaveBeenCalledTimes(1)
+  })
 })
