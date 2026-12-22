@@ -28,11 +28,13 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
 
   // Pose data is applied before vrm.update(delta), which propagates the
   // normalized bone rotations we set to the raw skeleton and advances
-  // spring bones / look-at.
+  // spring bones / look-at. Body retargeting runs first: applyFaceFrame
+  // reads neck's live world rotation to compose the head correctly, which
+  // only reflects this frame's pose once bodyDriver has set it.
   useFrame((_state, delta) => {
     if (poseFrame) {
-      applyFaceFrame(vrm, poseFrame)
       bodyDriver.update(vrm, poseFrame)
+      applyFaceFrame(vrm, poseFrame)
     }
     vrm.update(delta)
   })
