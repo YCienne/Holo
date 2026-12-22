@@ -10,31 +10,35 @@ function fakeFrame(overrides: Partial<PoseFrame> = {}): PoseFrame {
 
 // A real Three.js parent-child pair, so getWorldQuaternion/updateWorldMatrix
 // actually compose -- a plain { quaternion: { set } } mock can't exercise that.
-function fakeVrmWithNeckAndHead(neckLocalRotation: Quaternion) {
-  const neckNode = new Object3D()
-  neckNode.quaternion.copy(neckLocalRotation)
+// parentBoneName simulates which humanoid bone is actually head's parent in
+// the normalized skeleton -- neck is optional in the VRM spec, so it can be
+// chest, upperChest or spine instead.
+function fakeVrmWithParentAndHead(parentLocalRotation: Quaternion, parentBoneName = 'neck') {
+  const parentNode = new Object3D()
+  parentNode.quaternion.copy(parentLocalRotation)
   const headNode = new Object3D()
-  neckNode.add(headNode)
+  parentNode.add(headNode)
 
-  const nodes: Record<string, Object3D> = { neck: neckNode, head: headNode }
+  const nodes: Record<string, Object3D> = { [parentBoneName]: parentNode, head: headNode }
   const vrm = {
     humanoid: { getNormalizedBoneNode: vi.fn((name: string) => nodes[name] ?? null) },
     expressionManager: null,
   } as unknown as VRM
-  return { vrm, neckNode, headNode }
+  return { vrm, parentNode, headNode }
 }
 
 describe('applyFaceFrame', () => {
-  it("sets the head bone's local rotation relative to neck, not frame.head directly", () => {
-    // Neck already carries a 90-degree rotation from body retargeting.
-    const neckLocalRotation = new Quaternion().setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2)
-    const { vrm, headNode } = fakeVrmWithNeckAndHead(neckLocalRotation)
+  it("sets the head bone's local rotation relative to its actual parent, not frame.head directly", () => {
+    // The parent already carries a 90-degree rotation from body retargeting.
+    const parentLocalRotation = new Quaternion().setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2)
+    const { vrm, headNode } = fakeVrmWithParentAndHead(parentLocalRotation)
     const headWorldRotation = new Quaternion(0.1, 0.2, 0.3, 0.9).normalize()
 
     applyFaceFrame(vrm, fakeFrame({ head: [headWorldRotation.x, headWorldRotation.y, headWorldRotation.z, headWorldRotation.w] }))
 
-    // Composed with neck, the head bone should end up at the tracked
-    // ABSOLUTE orientation -- not neck's rotation applied on top of it.
+    // Composed with its parent, the head bone should end up at the
+    // tracked ABSOLUTE orientation -- not the parent's rotation applied
+    // on top of it.
     headNode.updateWorldMatrix(true, false)
     const composedWorldRotation = new Quaternion()
     headNode.getWorldQuaternion(composedWorldRotation)
@@ -45,7 +49,20 @@ describe('applyFaceFrame', () => {
     expect(headNode.quaternion.angleTo(headWorldRotation)).toBeGreaterThan(0.1)
   })
 
-  it('uses frame.head directly when there is no neck bone to correct against', () => {
+  it("corrects against head's real parent even when it isn't named 'neck' (neck is optional in the VRM spec)", () => {
+    const parentLocalRotation = new Quaternion().setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2)
+    const { vrm, headNode } = fakeVrmWithParentAndHead(parentLocalRotation, 'chest')
+    const headWorldRotation = new Quaternion(0.1, 0.2, 0.3, 0.9).normalize()
+
+    applyFaceFrame(vrm, fakeFrame({ head: [headWorldRotation.x, headWorldRotation.y, headWorldRotation.z, headWorldRotation.w] }))
+
+    headNode.updateWorldMatrix(true, false)
+    const composedWorldRotation = new Quaternion()
+    headNode.getWorldQuaternion(composedWorldRotation)
+    expect(composedWorldRotation.angleTo(headWorldRotation)).toBeCloseTo(0, 5)
+  })
+
+  it('uses frame.head directly when the head bone has no parent to correct against', () => {
     const headNode = new Object3D()
     const vrm = {
       humanoid: { getNormalizedBoneNode: vi.fn((name: string) => (name === 'head' ? headNode : null)) },
