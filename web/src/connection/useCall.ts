@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ServerMessage } from '../shared'
 import { createPeerConnection } from './createPeerConnection'
-import type { PeerConnection } from './createPeerConnection'
+import type { DataChannels, PeerConnection } from './createPeerConnection'
 import { fetchIceConfig } from './fetchIceConfig'
 import { connectSignalling } from './signallingClient'
 import type { SignallingClient } from './signallingClient'
@@ -18,6 +18,7 @@ export type CallStatus =
 export interface CallState {
   status: CallStatus
   error: string | null
+  channels: DataChannels | null
 }
 
 // Orchestrates the signalling client and the peer connection: who offers
@@ -26,6 +27,7 @@ export interface CallState {
 export function useCall(code: string | null, localStream: MediaStream | null): CallState {
   const [status, setStatus] = useState<CallStatus>('connecting')
   const [error, setError] = useState<string | null>(null)
+  const [channels, setChannels] = useState<DataChannels | null>(null)
 
   // Mirrors `status` in a ref so the async message handler below can check
   // the latest value without re-subscribing every time it changes.
@@ -91,6 +93,9 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
             setStatus('error')
           }
         },
+        onDataChannels: (newChannels) => {
+          setChannels(newChannels)
+        },
       })
       peerConnection.addAudioTrack(audioStream)
 
@@ -120,5 +125,5 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
     }
   }, [code, localStream])
 
-  return { status, error }
+  return { status, error, channels }
 }

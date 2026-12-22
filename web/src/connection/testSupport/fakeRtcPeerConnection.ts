@@ -1,5 +1,41 @@
-// A minimal stand-in for the browser's RTCPeerConnection, used only by
-// this module's own tests -- jsdom has no real WebRTC implementation.
+// A minimal stand-in for the browser's RTCPeerConnection and
+// RTCDataChannel, used only by this module's own tests -- jsdom has no
+// real WebRTC implementation.
+export class FakeRTCDataChannel {
+  label: string
+  readyState: RTCDataChannelState = 'connecting'
+  ordered: boolean
+  maxRetransmits: number | null
+  sent: unknown[] = []
+  onmessage: ((event: { data: unknown }) => void) | null = null
+  onopen: (() => void) | null = null
+  onclose: (() => void) | null = null
+
+  constructor(label: string, options?: RTCDataChannelInit) {
+    this.label = label
+    this.ordered = options?.ordered ?? true
+    this.maxRetransmits = options?.maxRetransmits ?? null
+  }
+
+  send(data: unknown): void {
+    this.sent.push(data)
+  }
+
+  close(): void {
+    this.readyState = 'closed'
+    this.onclose?.()
+  }
+
+  simulateOpen(): void {
+    this.readyState = 'open'
+    this.onopen?.()
+  }
+
+  simulateMessage(data: unknown): void {
+    this.onmessage?.({ data })
+  }
+}
+
 export class FakeRTCPeerConnection {
   static instances: FakeRTCPeerConnection[] = []
 
@@ -8,8 +44,10 @@ export class FakeRTCPeerConnection {
   remoteDescription: RTCSessionDescriptionInit | null = null
   connectionState: RTCPeerConnectionState = 'new'
   addedTracks: MediaStreamTrack[] = []
+  createdDataChannels: FakeRTCDataChannel[] = []
   onicecandidate: ((event: { candidate: RTCIceCandidate | null }) => void) | null = null
   onconnectionstatechange: (() => void) | null = null
+  ondatachannel: ((event: { channel: FakeRTCDataChannel }) => void) | null = null
 
   constructor(config: RTCConfiguration) {
     this.config = config
@@ -40,6 +78,19 @@ export class FakeRTCPeerConnection {
 
   addTrack(track: MediaStreamTrack): void {
     this.addedTracks.push(track)
+  }
+
+  createDataChannel(label: string, options?: RTCDataChannelInit): FakeRTCDataChannel {
+    const channel = new FakeRTCDataChannel(label, options)
+    this.createdDataChannels.push(channel)
+    return channel
+  }
+
+  // Test helper simulating the other side creating a channel that arrives
+  // here via `ondatachannel`, the way a real answering peer receives
+  // channels the offering peer created.
+  simulateIncomingDataChannel(channel: FakeRTCDataChannel): void {
+    this.ondatachannel?.({ channel })
   }
 
   close(): void {

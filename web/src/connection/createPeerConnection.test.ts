@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPeerConnection } from './createPeerConnection'
-import { FakeRTCPeerConnection, latestPeerConnection } from './testSupport/fakeRtcPeerConnection'
+import {
+  FakeRTCDataChannel,
+  FakeRTCPeerConnection,
+  latestPeerConnection,
+} from './testSupport/fakeRtcPeerConnection'
 
 function fakeStreamWithTracks(kinds: string[]): MediaStream {
   const tracks = kinds.map((kind) => ({ kind }) as unknown as MediaStreamTrack)
@@ -11,7 +15,7 @@ function fakeStreamWithTracks(kinds: string[]): MediaStream {
 }
 
 function handlers() {
-  return { onIceCandidate: vi.fn(), onConnectionStateChange: vi.fn() }
+  return { onIceCandidate: vi.fn(), onConnectionStateChange: vi.fn(), onDataChannels: vi.fn() }
 }
 
 beforeEach(() => {
@@ -62,7 +66,7 @@ describe('createPeerConnection', () => {
 
   it('forwards local ICE candidates to the handler', () => {
     const onIceCandidate = vi.fn()
-    createPeerConnection({ iceServers: [] }, { onIceCandidate, onConnectionStateChange: vi.fn() })
+    createPeerConnection({ iceServers: [] }, { onIceCandidate, onConnectionStateChange: vi.fn(), onDataChannels: vi.fn() })
     const candidate = { candidate: 'c' } as unknown as RTCIceCandidate
 
     latestPeerConnection().onicecandidate?.({ candidate })
@@ -72,7 +76,7 @@ describe('createPeerConnection', () => {
 
   it('does not forward the null end-of-candidates signal', () => {
     const onIceCandidate = vi.fn()
-    createPeerConnection({ iceServers: [] }, { onIceCandidate, onConnectionStateChange: vi.fn() })
+    createPeerConnection({ iceServers: [] }, { onIceCandidate, onConnectionStateChange: vi.fn(), onDataChannels: vi.fn() })
 
     latestPeerConnection().onicecandidate?.({ candidate: null })
 
@@ -81,7 +85,7 @@ describe('createPeerConnection', () => {
 
   it('forwards connection state changes to the handler', () => {
     const onConnectionStateChange = vi.fn()
-    createPeerConnection({ iceServers: [] }, { onIceCandidate: vi.fn(), onConnectionStateChange })
+    createPeerConnection({ iceServers: [] }, { onIceCandidate: vi.fn(), onConnectionStateChange, onDataChannels: vi.fn() })
     const pc = latestPeerConnection()
 
     pc.connectionState = 'connected'
@@ -96,5 +100,48 @@ describe('createPeerConnection', () => {
     pc.close()
 
     expect(latestPeerConnection().connectionState).toBe('closed')
+  })
+
+  it('creates an unordered, no-retransmit movement channel and a reliable control channel when offering', async () => {
+    const pc = createPeerConnection({ iceServers: [] }, handlers())
+
+    await pc.createOffer()
+
+    const created = latestPeerConnection().createdDataChannels
+    const movement = created.find((channel) => channel.label === 'movement')
+    const control = created.find((channel) => channel.label === 'control')
+    expect(movement?.ordered).toBe(false)
+    expect(movement?.maxRetransmits).toBe(0)
+    expect(control?.ordered).toBe(true)
+  })
+
+  it('calls onDataChannels once both channels it created are ready', async () => {
+    const onDataChannels = vi.fn()
+    const pc = createPeerConnection(
+      { iceServers: [] },
+      { onIceCandidate: vi.fn(), onConnectionStateChange: vi.fn(), onDataChannels },
+    )
+
+    await pc.createOffer()
+
+    expect(onDataChannels).toHaveBeenCalledOnce()
+    const [channels] = onDataChannels.mock.calls[0] as [{ movement: unknown; control: unknown }]
+    expect(channels.movement).toBeDefined()
+    expect(channels.control).toBeDefined()
+  })
+
+  it('calls onDataChannels once both channels arrive via ondatachannel (the answering side)', () => {
+    const onDataChannels = vi.fn()
+    createPeerConnection(
+      { iceServers: [] },
+      { onIceCandidate: vi.fn(), onConnectionStateChange: vi.fn(), onDataChannels },
+    )
+    const pc = latestPeerConnection()
+
+    pc.simulateIncomingDataChannel(new FakeRTCDataChannel('movement', { ordered: false, maxRetransmits: 0 }))
+    expect(onDataChannels).not.toHaveBeenCalled()
+
+    pc.simulateIncomingDataChannel(new FakeRTCDataChannel('control', { ordered: true }))
+    expect(onDataChannels).toHaveBeenCalledOnce()
   })
 })

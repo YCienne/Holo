@@ -150,6 +150,24 @@ describe('useCall', () => {
     })
   })
 
+  it('exposes the data channels once the offering side creates them', async () => {
+    const localStream = fakeAudioStream()
+    const { result } = renderHook(() => useCall('ABC123', localStream))
+    await waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(1)
+    })
+
+    act(() => {
+      latestSocket().receive(JSON.stringify({ type: 'peer-joined' }))
+    })
+
+    await waitFor(() => {
+      expect(result.current.channels).not.toBeNull()
+    })
+    expect(result.current.channels?.movement.label).toBe('movement')
+    expect(result.current.channels?.control.label).toBe('control')
+  })
+
   it('does nothing while code or localStream are not yet available', () => {
     renderHook(() => useCall(null, null))
 

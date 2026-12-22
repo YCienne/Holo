@@ -1,6 +1,15 @@
+export interface DataChannels {
+  movement: RTCDataChannel
+  control: RTCDataChannel
+}
+
 export interface PeerConnectionHandlers {
   onIceCandidate: (candidate: RTCIceCandidate) => void
   onConnectionStateChange: (state: RTCPeerConnectionState) => void
+  // Called once both channels are available, whichever side created them:
+  // the offering side creates them before sending its offer; the
+  // answering side only ever receives them via `ondatachannel`.
+  onDataChannels: (channels: DataChannels) => void
 }
 
 export interface PeerConnection {
@@ -19,6 +28,16 @@ export function createPeerConnection(
   handlers: PeerConnectionHandlers,
 ): PeerConnection {
   const pc = new RTCPeerConnection(config)
+  const channels: Partial<DataChannels> = {}
+
+  function noteChannel(channel: RTCDataChannel): void {
+    if (channel.label === 'movement') channels.movement = channel
+    else if (channel.label === 'control') channels.control = channel
+
+    if (channels.movement && channels.control) {
+      handlers.onDataChannels({ movement: channels.movement, control: channels.control })
+    }
+  }
 
   pc.onicecandidate = (event) => {
     if (event.candidate) {
@@ -28,9 +47,17 @@ export function createPeerConnection(
   pc.onconnectionstatechange = () => {
     handlers.onConnectionStateChange(pc.connectionState)
   }
+  pc.ondatachannel = (event) => {
+    noteChannel(event.channel)
+  }
 
   return {
     async createOffer() {
+      // The offering side creates both channels before the offer: their
+      // existence and configuration are negotiated as part of the SDP.
+      noteChannel(pc.createDataChannel('movement', { ordered: false, maxRetransmits: 0 }))
+      noteChannel(pc.createDataChannel('control', { ordered: true }))
+
       const offer = await pc.createOffer()
       await pc.setLocalDescription(offer)
       return offer.sdp ?? ''
