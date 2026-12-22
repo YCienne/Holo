@@ -152,7 +152,7 @@ Measure frame rate and delay instead of guessing, and report the numbers to me.
 ## Git
  
 - One branch per phase: `phase-1`, `phase-2`, and so on, created from `main`.
-- One branch per task within a phase, created from the phase branch (for example `phase-2/hologram-toggle`), so each task can be monitored on its own. Commit the task there once I've approved it, push, and open a PR into the phase branch; merge it before branching for the next task.
+- One branch per task within a phase, created from the phase branch (for example `task/phase-2/hologram-toggle` -- not `phase-2/hologram-toggle`, which git can't create alongside a `phase-2` branch), so each task can be monitored on its own. Commit the task there once I've approved it, push, and open a PR into the phase branch; merge it, pull the phase branch locally so it has the merge, then branch from it for the next task.
 - Whenever you push any branch to the remote, open a PR for it (into the branch it was created from, or into `main` for a phase branch whose gate I've approved).
 - When I approve a phase's gate, merge the phase branch into `main` and ask before pushing.
 - Commit messages use the form `area: what changed`, for example `tracking: add face blendshapes to PoseFrame`.
