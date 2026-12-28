@@ -132,8 +132,11 @@ skipped and never resent. Carries `pose` only.
 About 30 a second normally, 15 when Reduced.
 
 - `seq` increases by 1 per frame. The receiver drops any frame older than the last one it applied.
-- `t` is the sender's capture time in milliseconds. The two computers' clocks are not synchronised,
-  so `t` alone does not give the one-way delay.
+- `t` is `performance.now()` on the sender when it started processing this frame (just before running
+  the detectors), in milliseconds -- not the exact moment the camera captured it, since detection
+  takes some time first. The two computers' clocks are not synchronised either, so `t` alone does
+  not give the one-way delay. Nothing currently reads `t` for timing; the receiver orders and drops
+  frames by `seq`. If `t` is ever used to measure delay, use a more precise capture-time source.
 - `joints` holds MediaPipe **world** landmarks: metres, origin at the hips, already converted
   to the avatar's Y-up convention (`tracking` negates MediaPipe's Y, which points down, before
   a frame is ever sent -- the receiver never needs to know MediaPipe's own convention). A joint
