@@ -80,6 +80,25 @@ describe('usePoseFrame', () => {
     expect(FilesetResolver.forVisionTasks).not.toHaveBeenCalled()
   })
 
+  it('does not log tracking data to the console by default', async () => {
+    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+    stubAnimationFrame()
+    stubLandmarkers()
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+    await waitFor(() => {
+      expect(result.current.status).toBe('tracking')
+    })
+
+    // Full joint positions, head orientation and every face blendshape
+    // score would otherwise be readable to anyone with console access
+    // for as long as the hologram is on (VITE_DEBUG_TRACKING_LOG is
+    // unset in tests, matching a real deployed build).
+    expect(consoleLog).not.toHaveBeenCalled()
+    consoleLog.mockRestore()
+  })
+
   it('loads both landmarkers and starts tracking once enabled', async () => {
     stubAnimationFrame()
     stubLandmarkers()
