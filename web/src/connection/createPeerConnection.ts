@@ -10,6 +10,8 @@ export interface PeerConnectionHandlers {
   // the offering side creates them before sending its offer; the
   // answering side only ever receives them via `ondatachannel`.
   onDataChannels: (channels: DataChannels) => void
+  // The other person's voice.
+  onRemoteAudio: (stream: MediaStream) => void
 }
 
 export interface PeerConnection {
@@ -49,6 +51,11 @@ export function createPeerConnection(
   }
   pc.ondatachannel = (event) => {
     noteChannel(event.channel)
+  }
+  pc.ontrack = (event) => {
+    // Audio is the only track kind either side ever sends.
+    if (event.track.kind !== 'audio') return
+    handlers.onRemoteAudio(event.streams.at(0) ?? new MediaStream([event.track]))
   }
 
   return {

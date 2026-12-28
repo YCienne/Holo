@@ -103,6 +103,21 @@ describe('CallScreen', () => {
     expect(document.querySelector('video')?.srcObject).toBe(stream)
   })
 
+  it("plays the other person's voice", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={vi.fn()} />)
+    await connectCall()
+
+    const voice = fakeMediaStream()
+    act(() => {
+      latestPeerConnection().ontrack?.({ track: { kind: 'audio' }, streams: [voice] })
+    })
+
+    expect(document.querySelector('audio')?.srcObject).toBe(voice)
+    expect(play).toHaveBeenCalled()
+    play.mockRestore()
+  })
+
   it('sends bye and ends the call when hanging up', async () => {
     const onEnded = vi.fn()
     render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={onEnded} />)

@@ -66,6 +66,7 @@ export class FakeRTCPeerConnection {
   onicecandidate: ((event: { candidate: RTCIceCandidate | null }) => void) | null = null
   onconnectionstatechange: (() => void) | null = null
   ondatachannel: ((event: { channel: FakeRTCDataChannel }) => void) | null = null
+  ontrack: ((event: { track: { kind: string }; streams: MediaStream[] }) => void) | null = null
 
   constructor(config: RTCConfiguration) {
     this.config = config

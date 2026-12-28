@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test'
 // person's machine, join the same room and reach a connected call. Camera
 // and microphone are Chrome's fake devices (see playwright.config.ts), so
 // no real hardware is ever touched.
-test('two browsers join the same room, connect and exchange movement', async ({ browser }) => {
-  test.setTimeout(300_000) // longer than every wait below added together
+test('two browsers join the same room, connect and exchange voice and movement', async ({ browser }) => {
+  test.setTimeout(360_000) // longer than every wait below added together
   const contextA = await browser.newContext({ permissions: ['camera', 'microphone'] })
   const contextB = await browser.newContext({ permissions: ['camera', 'microphone'] })
 
@@ -22,6 +22,14 @@ test('two browsers join the same room, connect and exchange movement', async ({ 
 
     await expect(pageA.getByText('Hang up')).toBeVisible({ timeout: 30_000 })
     await expect(pageB.getByText('Hang up')).toBeVisible({ timeout: 30_000 })
+
+    // Playback time only moves while the other browser's audio is arriving
+    // and playing (the fake microphone beeps).
+    for (const page of [pageA, pageB]) {
+      await expect
+        .poll(() => page.evaluate<number>("document.querySelector('audio').currentTime"), { timeout: 30_000 })
+        .toBeGreaterThan(1)
+    }
 
     // The counter shows pose frames received from the other browser, so
     // anything above 0 proves camera, tracking and the movement channel
