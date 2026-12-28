@@ -65,15 +65,18 @@ describe('hologram off stops sending pose frames at the source', () => {
     expect(channel.send).toHaveBeenCalledTimes(1)
 
     // Turning it back off stops the tracking loop (both workers terminated,
-    // animation frame cancelled) and stops sending, even though the last
-    // frame object is still sitting in state and a result that was already
-    // on its way from a worker still arrives.
+    // animation frame cancelled) and stops sending, even if a result that
+    // was already on its way from a worker still arrives.
     vi.mocked(channel.send).mockClear()
     rerender({ hologramOn: false })
     emitDetections()
 
     for (const worker of FakeDetectorWorker.instances) expect(worker.terminate).toHaveBeenCalled()
     expect(cancelAnimationFrame).toHaveBeenCalled()
+    expect(channel.send).not.toHaveBeenCalled()
+
+    // Turning it on again must not resend the pose from before the pause.
+    rerender({ hologramOn: true })
     expect(channel.send).not.toHaveBeenCalled()
   })
 })

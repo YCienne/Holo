@@ -91,6 +91,16 @@
   padding: 24px;
 }
 
+/* On a phone the bottom corner is where the call buttons are, so the
+   preview moves to the avatar's top corner, under the frame-rate counter. */
+@media (max-width: 600px) {
+  .call-screen .self-preview {
+    top: 56px;
+    bottom: auto;
+    width: 96px;
+  }
+}
+
 .call-screen__controls {
   display: flex;
   gap: 12px;

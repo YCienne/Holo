@@ -103,6 +103,27 @@ describe('CallScreen', () => {
     expect(document.querySelector('video')?.srcObject).toBe(stream)
   })
 
+  it('says the avatar is getting ready until the first pose frame', async () => {
+    render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={vi.fn()} />)
+    await connectCall()
+    expect(screen.getByText(/Getting your avatar ready/)).toBeInTheDocument()
+
+    act(() => {
+      latestDetectorWorker('face').emit({ type: 'detected', t: 1, detection: { head: [0, 0, 0, 1], face: {} } })
+    })
+    expect(screen.getByText(/Getting your avatar ready/)).toBeInTheDocument()
+    act(() => {
+      latestDetectorWorker('pose').emit({ type: 'detected', t: 1, detection: {} })
+    })
+    expect(screen.queryByText(/Getting your avatar ready/)).toBeNull()
+
+    // Turning the hologram back on starts tracking from scratch.
+    fireEvent.click(screen.getByText('Turn hologram off'))
+    expect(screen.queryByText(/Getting your avatar ready/)).toBeNull()
+    fireEvent.click(screen.getByText('Turn hologram on'))
+    expect(screen.getByText(/Getting your avatar ready/)).toBeInTheDocument()
+  })
+
   it("plays the other person's voice", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
     render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={vi.fn()} />)
