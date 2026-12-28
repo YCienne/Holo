@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { PoseFrame } from '../shared'
 import { createFrameReceiver } from './createFrameReceiver'
@@ -20,19 +20,21 @@ export function useReceivedPoseFrame(channel: RTCDataChannel | null): ReceivedPo
   const frameRef = useRef<PoseFrame | null>(null)
   // Resets `frame` during render when the channel changes (a new
   // connection), rather than in an effect, following React's own pattern
-  // for adjusting state in response to a changed prop. frameRef can't
-  // follow the same pattern (React forbids writing a ref during render,
-  // since a render can be discarded/retried); it's reset below instead,
-  // in the effect that already reruns per channel -- a one-effect-cycle
-  // window where it and `frame` could disagree is an acceptable tradeoff.
+  // for adjusting state in response to a changed prop. React forbids
+  // writing a ref during render, so frameRef is reset in a layout effect:
+  // that runs as part of the same commit, before the avatar's next
+  // animation frame could read the old connection's pose.
   const [trackedChannel, setTrackedChannel] = useState(channel)
   if (channel !== trackedChannel) {
     setTrackedChannel(channel)
     setFrame(null)
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     frameRef.current = null
+  }, [channel])
+
+  useEffect(() => {
     if (!channel) return
 
     const receiver = createFrameReceiver()
