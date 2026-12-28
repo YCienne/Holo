@@ -117,7 +117,15 @@ export function usePoseFrame(
       }),
     )
 
-    return stopTracking
+    return () => {
+      stopTracking()
+      // The last pose belongs to this run. Kept, it would be sent again as
+      // if it were new when the hologram is turned back on, and would hide
+      // that tracking is still restarting.
+      frameRef.current = null
+      setFrame(null)
+      setStatus('loading')
+    }
   }, [enabled, videoRef])
 
   return { status, frame, frameRef, error }

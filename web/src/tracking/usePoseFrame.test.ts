@@ -135,7 +135,9 @@ describe('usePoseFrame', () => {
     expect(pose.terminate).toHaveBeenCalledTimes(1)
     expect(face.terminate).toHaveBeenCalledTimes(1)
     emitPose(20)
-    expect(result.current.frame?.seq).toBe(0)
+    expect(result.current.frame).toBeNull()
+    expect(result.current.frameRef.current).toBeNull()
+    expect(result.current.status).toBe('loading')
   })
 
   it('stops both workers on unmount', async () => {
