@@ -1,4 +1,5 @@
-export type { Joint, PoseFrame } from './poseFrame'
+export type { Joint, JointName, PoseFrame } from './poseFrame'
+export { JOINT_NAMES } from './poseFrame'
 export type { ByeMessage, ControlMessage, HologramMessage, QualityMessage } from './controlMessages'
 export type {
   AnswerMessage,

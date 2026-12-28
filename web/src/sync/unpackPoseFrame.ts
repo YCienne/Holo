@@ -1,4 +1,5 @@
-import type { Joint, PoseFrame } from '../shared'
+import { JOINT_NAMES } from '../shared'
+import type { Joint, JointName, PoseFrame } from '../shared'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -22,8 +23,12 @@ function isJoint(value: unknown): value is Joint {
   )
 }
 
-function isJointsRecord(value: unknown): value is Record<string, Joint> {
-  return isRecord(value) && Object.values(value).every(isJoint)
+function isJointName(value: string): value is JointName {
+  return (JOINT_NAMES as readonly string[]).includes(value)
+}
+
+function isJointsRecord(value: unknown): value is Partial<Record<JointName, Joint>> {
+  return isRecord(value) && Object.entries(value).every(([key, item]) => isJointName(key) && isJoint(item))
 }
 
 // Validates a raw `movement` channel message into a PoseFrame. Anything

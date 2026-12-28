@@ -49,4 +49,13 @@ describe('unpackPoseFrame', () => {
     })
     expect(unpackPoseFrame(raw)).toBeNull()
   })
+
+  it('drops a message with a joint name outside the known set', () => {
+    const raw = JSON.stringify({
+      type: 'pose',
+      ...VALID_FRAME,
+      joints: { leftPinkyTip: { x: 0.1, y: 0.2, z: 0.3, visibility: 0.9 } },
+    })
+    expect(unpackPoseFrame(raw)).toBeNull()
+  })
 })
