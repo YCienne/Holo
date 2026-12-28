@@ -37,4 +37,19 @@ describe('loadVrm', () => {
 
     await expect(loadVrm('/avatars/test.vrm')).rejects.toThrow('No VRM data found')
   })
+
+  it('times out instead of hanging forever when the fetch stalls', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const loaderInstance = { register: vi.fn(), loadAsync: vi.fn().mockReturnValue(new Promise(() => {})) }
+    vi.mocked(GLTFLoader).mockImplementation(function () {
+      return loaderInstance as unknown as GLTFLoader
+    })
+
+    const resultPromise = loadVrm('/avatars/test.vrm')
+    const assertion = expect(resultPromise).rejects.toThrow('Timed out loading')
+    await vi.runAllTimersAsync()
+    await assertion
+
+    vi.useRealTimers()
+  })
 })

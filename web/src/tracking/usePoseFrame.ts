@@ -26,6 +26,26 @@ const FACE_MODEL_ASSET_PATH = `${import.meta.env.BASE_URL}models/face_landmarker
 // the console. This just throttles what we print, not the tracking itself.
 const LOG_INTERVAL_MS = 500
 
+// The WASM runtime fetch has no deadline of its own. On a slow network or
+// a misconfigured static host, it can stall forever, leaving status stuck
+// on 'loading' with no error and no retry. Race it against a timer so a
+// stall surfaces as a recoverable error instead.
+const WASM_LOAD_TIMEOUT_MS = 15000
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(message))
+    }, ms)
+  })
+  try {
+    return await Promise.race([promise, timeout])
+  } finally {
+    clearTimeout(timeoutId)
+  }
+}
+
 // Not every browser/device can initialize the GPU delegate. Retrying on
 // CPU -- slower, but far more broadly supported -- means a GPU failure
 // doesn't stop tracking from starting at all. isCancelled is checked
@@ -143,7 +163,11 @@ export function usePoseFrame(
     }
 
     async function start() {
-      const vision = await FilesetResolver.forVisionTasks(WASM_BASE_PATH)
+      const vision = await withTimeout(
+        FilesetResolver.forVisionTasks(WASM_BASE_PATH),
+        WASM_LOAD_TIMEOUT_MS,
+        'Timed out loading the tracking runtime',
+      )
       const posePromise = createPoseLandmarker(vision, () => cancelled)
       const facePromise = createFaceLandmarker(vision, () => cancelled)
 

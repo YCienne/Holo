@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
 import type { FaceLandmarkerResult, PoseLandmarkerResult } from '@mediapipe/tasks-vision'
 import { usePoseFrame } from './usePoseFrame'
@@ -257,6 +257,24 @@ describe('usePoseFrame', () => {
       expect(result.current.status).toBe('error')
     })
     expect(result.current.error).toBe('WASM load failed')
+  })
+
+  it('times out instead of hanging forever when the WASM runtime fetch stalls', async () => {
+    stubAnimationFrame()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.mocked(FilesetResolver.forVisionTasks).mockReturnValue(new Promise(() => {}))
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    expect(result.current.status).toBe('error')
+    expect(result.current.error).toBe('Timed out loading the tracking runtime')
+
+    vi.useRealTimers()
   })
 
   it('closes the landmarker that did create successfully when the other one fails to load', async () => {
