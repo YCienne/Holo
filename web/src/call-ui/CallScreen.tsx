@@ -51,11 +51,6 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
   const peerHungUp = useReceivedBye(controlChannel)
 
   useEffect(() => {
-    const video = videoRef.current
-    if (video) video.srcObject = camera.stream
-  }, [camera.stream])
-
-  useEffect(() => {
     microphone.stream?.getAudioTracks().forEach((track) => {
       track.enabled = !muted
     })
@@ -107,7 +102,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
       <AvatarScene poseFrameRef={receivedFrameRef} />
       <HologramPausedLabel show={!peerHologramOn} />
       <FrameRateCounter fps={fps} />
-      <SelfPreview videoRef={videoRef} />
+      <SelfPreview videoRef={videoRef} stream={camera.stream} />
       <div className="call-screen__controls">
         <HologramToggle on={hologramOn} onToggle={toggleHologram} />
         <MuteButton muted={muted} onToggle={toggleMute} />

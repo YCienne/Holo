@@ -4,7 +4,8 @@ import { expect, test } from '@playwright/test'
 // person's machine, join the same room and reach a connected call. Camera
 // and microphone are Chrome's fake devices (see playwright.config.ts), so
 // no real hardware is ever touched.
-test('two browsers join the same room and connect', async ({ browser }) => {
+test('two browsers join the same room, connect and exchange movement', async ({ browser }) => {
+  test.setTimeout(300_000) // longer than every wait below added together
   const contextA = await browser.newContext({ permissions: ['camera', 'microphone'] })
   const contextB = await browser.newContext({ permissions: ['camera', 'microphone'] })
 
@@ -21,6 +22,15 @@ test('two browsers join the same room and connect', async ({ browser }) => {
 
     await expect(pageA.getByText('Hang up')).toBeVisible({ timeout: 30_000 })
     await expect(pageB.getByText('Hang up')).toBeVisible({ timeout: 30_000 })
+
+    // The counter shows pose frames received from the other browser, so
+    // anything above 0 proves camera, tracking and the movement channel
+    // all work together in that direction.
+    // The long timeout is for the first detection: both browsers warm up
+    // their models on the same machine, which can take around 30 seconds.
+    for (const page of [pageA, pageB]) {
+      await expect(page.locator('.frame-rate-counter')).toHaveText(/^[1-9]\d* fps$/, { timeout: 90_000 })
+    }
   } finally {
     await contextA.close()
     await contextB.close()

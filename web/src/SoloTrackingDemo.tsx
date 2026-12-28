@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { AvatarScene } from './avatar'
 import { FrameRateCounter, SelfPreview, useFrameRate } from './call-ui'
 import { useCamera } from './media'
@@ -14,13 +14,6 @@ function SoloTrackingDemo() {
   const tracking = usePoseFrame(videoRef, status === 'ready')
   const fps = useFrameRate(tracking.frame?.seq ?? null)
 
-  useEffect(() => {
-    const video = videoRef.current
-    if (video) {
-      video.srcObject = stream
-    }
-  }, [stream])
-
   return (
     <main className="camera-preview">
       <h1>Holo</h1>
@@ -30,7 +23,7 @@ function SoloTrackingDemo() {
       {tracking.error && <p className="camera-preview__error">Tracking error: {tracking.error}</p>}
       <AvatarScene poseFrameRef={tracking.frameRef} />
       <FrameRateCounter fps={fps} />
-      <SelfPreview videoRef={videoRef} />
+      <SelfPreview videoRef={videoRef} stream={stream} />
     </main>
   )
 }
