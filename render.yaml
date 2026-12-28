@@ -1,0 +1,19 @@
+# Render Blueprint for the signalling server. The steps are in README.md.
+services:
+  - type: web
+    name: holo-signalling
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    # One process only: rooms live in memory, so a second worker or instance
+    # would not see them.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      # The web app's address. Render asks for it when the Blueprint is created.
+      - key: CORS_ORIGINS
+        sync: false
