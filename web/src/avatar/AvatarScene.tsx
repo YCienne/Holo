@@ -1,4 +1,5 @@
-import { useMemo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
+import type { RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { VRM } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
@@ -17,6 +18,10 @@ const AVATAR_URL = `${import.meta.env.BASE_URL}avatars/test.vrm`
 // aiming at the ground (R3F's camera otherwise looks at the world origin).
 const AVATAR_CENTER: [number, number, number] = [0, 0.85, 0]
 
+// Module-level so Canvas gets the same object on every render, instead of
+// a new camera config to compare each time.
+const CAMERA_CONFIG = { position: [0, 0.95, 2.4] as [number, number, number], fov: 35 }
+
 function CameraTarget() {
   const { camera } = useThree()
   useFrame(() => {
@@ -25,7 +30,7 @@ function CameraTarget() {
   return null
 }
 
-function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
+function Avatar({ vrm, poseFrameRef }: { vrm: VRM; poseFrameRef: RefObject<PoseFrame | null> }) {
   // Both drivers hold per-bone/per-expression smoothing state, so they
   // must stay the same instance across frames for one VRM (a fresh pair
   // per VRM load).
@@ -45,7 +50,12 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
   // the head bone's parent's live world rotation to compose the head
   // correctly, which only reflects this frame's pose once bodyDriver has
   // set it.
+  //
+  // poseFrame comes from a ref, not a prop: a prop would re-render this
+  // component and its R3F subtree for every frame, only to hand over a
+  // value this callback already applies imperatively to Three.js objects.
   useFrame((_state, delta) => {
+    const poseFrame = poseFrameRef.current
     const now = performance.now()
     if (lastFrameTimeRef.current === null) lastFrameTimeRef.current = now
     if (poseFrame && poseFrame.seq !== lastFrameSeqRef.current) {
@@ -70,22 +80,26 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
 }
 
 export interface AvatarSceneProps {
-  poseFrame?: PoseFrame | null
+  poseFrameRef: RefObject<PoseFrame | null>
 }
 
-export function AvatarScene({ poseFrame = null }: AvatarSceneProps) {
+// Memoized: poseFrameRef is a stable ref object (its .current mutates, but
+// the ref itself never changes identity), so once the VRM has loaded this
+// never needs to re-render in response to new pose data -- only Avatar's
+// own useFrame loop needs to see it, every tick, straight from the ref.
+export const AvatarScene = memo(function AvatarScene({ poseFrameRef }: AvatarSceneProps) {
   const { status, vrm, error } = useVrm(AVATAR_URL)
 
   return (
     <div className="avatar-scene">
       <p>Avatar status: {status}</p>
       {error && <p className="avatar-scene__error">Avatar error: {error}</p>}
-      <Canvas className="avatar-scene__canvas" camera={{ position: [0, 0.95, 2.4], fov: 35 }}>
+      <Canvas className="avatar-scene__canvas" camera={CAMERA_CONFIG}>
         <ambientLight intensity={0.6} />
         <directionalLight position={[1, 2, 2]} intensity={1} />
         <CameraTarget />
-        {vrm && <Avatar vrm={vrm} poseFrame={poseFrame} />}
+        {vrm && <Avatar vrm={vrm} poseFrameRef={poseFrameRef} />}
       </Canvas>
     </div>
   )
-}
+})

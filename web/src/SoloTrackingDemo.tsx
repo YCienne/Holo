@@ -28,7 +28,7 @@ function SoloTrackingDemo() {
       <p>Tracking status: {tracking.status}</p>
       {error && <p className="camera-preview__error">Camera error: {error}</p>}
       {tracking.error && <p className="camera-preview__error">Tracking error: {tracking.error}</p>}
-      <AvatarScene poseFrame={tracking.frame} />
+      <AvatarScene poseFrameRef={tracking.frameRef} />
       <FrameRateCounter fps={fps} />
       <SelfPreview videoRef={videoRef} />
     </main>

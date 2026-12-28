@@ -10,6 +10,10 @@ export type PoseTrackingStatus = 'loading' | 'tracking' | 'error'
 export interface PoseTrackingState {
   status: PoseTrackingStatus
   frame: PoseFrame | null
+  // Mirrors `frame`, updated in the same place, for a consumer (AvatarScene)
+  // that reads the latest frame on its own render loop (R3F's useFrame)
+  // rather than needing a React re-render for every single one.
+  frameRef: RefObject<PoseFrame | null>
   error: string | null
 }
 
@@ -137,6 +141,7 @@ export function usePoseFrame(
 ): PoseTrackingState {
   const [status, setStatus] = useState<PoseTrackingStatus>('loading')
   const [frame, setFrame] = useState<PoseFrame | null>(null)
+  const frameRef = useRef<PoseFrame | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Lives outside the effect so seq keeps counting across a hologram
   // pause/resume (each toggle tears this effect down and restarts it),
@@ -186,6 +191,7 @@ export function usePoseFrame(
           const faceResult = faceLandmarker.detectForVideo(video, now)
           const poseFrame = buildPoseFrame(seqRef.current, now, poseResult, faceResult)
           seqRef.current += 1
+          frameRef.current = poseFrame
           setFrame(poseFrame)
 
           if (debugTrackingLogEnabled() && now - lastLogTime > LOG_INTERVAL_MS) {
@@ -300,5 +306,5 @@ export function usePoseFrame(
     }
   }, [enabled, videoRef])
 
-  return { status, frame, error }
+  return { status, frame, frameRef, error }
 }

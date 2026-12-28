@@ -43,7 +43,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
 
   const tracking = usePoseFrame(videoRef, hologramOn && camera.status === 'ready')
   useSendPoseFrame(movementChannel, tracking.frame, hologramOn)
-  const receivedFrame = useReceivedPoseFrame(movementChannel)
+  const { frame: receivedFrame, frameRef: receivedFrameRef } = useReceivedPoseFrame(movementChannel)
   const fps = useFrameRate(receivedFrame?.seq ?? null)
 
   useSendHologramState(controlChannel, hologramOn)
@@ -104,7 +104,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
   return (
     <div className="call-screen">
       {errorMessage && <p className="call-screen__error">{errorMessage}</p>}
-      <AvatarScene poseFrame={receivedFrame} />
+      <AvatarScene poseFrameRef={receivedFrameRef} />
       <HologramPausedLabel show={!peerHologramOn} />
       <FrameRateCounter fps={fps} />
       <SelfPreview videoRef={videoRef} />
