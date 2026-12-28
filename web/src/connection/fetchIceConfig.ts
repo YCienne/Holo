@@ -13,6 +13,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value !== ''
+}
+
 function isIceServer(value: unknown): value is RTCIceServer {
   if (!isRecord(value)) return false
   const { username, credential } = value
@@ -21,7 +25,7 @@ function isIceServer(value: unknown): value is RTCIceServer {
   // RTCPeerConnection throws on a TURN server without credentials, which
   // would stop the whole call from starting.
   if (!urls.some((url) => /^turns?:/i.test(url))) return true
-  return typeof username === 'string' && typeof credential === 'string'
+  return isNonEmptyString(username) && isNonEmptyString(credential)
 }
 
 export function parseIceConfig(data: unknown): IceConfig | null {

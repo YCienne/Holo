@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 
@@ -42,10 +43,15 @@ async def _get_turn_servers() -> list[IceServer]:
     key_id = os.environ.get("TURN_KEY_ID", "").strip()
     api_token = os.environ.get("TURN_KEY_API_TOKEN", "").strip()
     if not key_id or not api_token:
+        logger.warning("TURN credentials not set up: using STUN only")
         return []
 
     try:
-        async with httpx.AsyncClient(timeout=TURN_REQUEST_TIMEOUT_SECONDS) as client:
+        # httpx's own timeout covers each network step, not the whole request.
+        async with (
+            asyncio.timeout(TURN_REQUEST_TIMEOUT_SECONDS),
+            httpx.AsyncClient() as client,
+        ):
             response = await client.post(
                 TURN_CREDENTIALS_URL.format(key_id=key_id),
                 headers={"Authorization": f"Bearer {api_token}"},
@@ -56,7 +62,7 @@ async def _get_turn_servers() -> list[IceServer]:
     except httpx.HTTPStatusError as error:
         logger.warning("TURN credentials refused with status %s", error.response.status_code)
         return []
-    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as error:
+    except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, ValueError) as error:
         # Only the type: the message could contain the key or the credentials.
         logger.warning("Could not get TURN credentials: %s", type(error).__name__)
         return []

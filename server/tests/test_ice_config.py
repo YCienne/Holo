@@ -1,9 +1,11 @@
+import asyncio
 import json
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app import ice_config
 from app.main import app
 
 client = TestClient(app)
@@ -72,7 +74,9 @@ def test_ice_config_adds_turn_servers_with_short_lived_credentials(
     assert response.headers["Cache-Control"] == "no-store"
     assert "test-token" not in response.text
     assert len(requests) == 1
-    assert "/keys/test-key-id/" in str(requests[0].url)
+    assert str(requests[0].url) == (
+        "https://rtc.live.cloudflare.com/v1/turn/keys/test-key-id/credentials/generate-ice-servers"
+    )
     assert requests[0].headers["Authorization"] == "Bearer test-token"
     assert json.loads(requests[0].content) == {"ttl": 4 * 60 * 60}
 
@@ -107,3 +111,18 @@ def test_ice_config_skips_turn_when_the_key_is_incomplete(
 
     assert client.get("/ice-config").json() == STUN_ONLY
     assert requests == []
+
+
+def test_ice_config_stops_waiting_for_a_slow_turn_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stub_turn_provider(monkeypatch, httpx.Response(201, json={"iceServers": [TURN_SERVER]}))
+
+    async def never_answer(_: httpx.AsyncHTTPTransport, __: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(60)
+        raise AssertionError("the request should have been cancelled")
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", never_answer)
+    monkeypatch.setattr(ice_config, "TURN_REQUEST_TIMEOUT_SECONDS", 0.05)
+
+    assert client.get("/ice-config").json() == STUN_ONLY

@@ -39,6 +39,9 @@ describe('parseIceConfig', () => {
     (url) => {
       expect(parseIceConfig({ iceServers: [{ urls: url }] })).toBeNull()
       expect(parseIceConfig({ iceServers: [{ urls: [url], username: 'test-user' }] })).toBeNull()
+      expect(
+        parseIceConfig({ iceServers: [{ urls: [url], username: '', credential: '' }] }),
+      ).toBeNull()
     },
   )
 })
