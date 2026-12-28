@@ -8,12 +8,13 @@ A call on https://holo-call.onrender.com between a Windows PC (Intel Iris Plus g
 iPhone 12 in Safari, each with its real camera and a person in view. These are the highest values
 seen on the on-screen counter, not averages.
 
-The counter shows pose frames **received**, so each screen shows how fast the other device tracks:
+The counter shows pose frames **received**, so each screen shows the other device's movement. Lost
+or late frames are skipped, so a device may track slightly faster than this:
 
-| Tracking device | Read on  | Highest updates a second |
-| --------------- | -------- | ------------------------ |
-| iPhone 12       | PC       | 33                       |
-| PC              | iPhone   | 20                       |
+| Movement from   | Read on  | Highest received a second |
+| --------------- | -------- | ------------------------- |
+| iPhone 12       | PC       | 33                        |
+| PC              | iPhone   | 20                        |
 
 The avatar was judged to follow smoothly, and voice was clear in both directions. The iPhone was on
 mobile data and the PC was connected through a hotspot. End-to-end delay was not measured.
