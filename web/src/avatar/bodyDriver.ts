@@ -3,13 +3,17 @@ import type { VRM } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
 import { BONE_HIERARCHY, computeBodyPose } from './retarget'
 import type { RetargetBoneName } from './retarget'
+import { smoothingAlpha } from './smoothingRate'
 
-// How far each bone slerps toward its target rotation every frame, so the
-// avatar doesn't jitter (Retargeting rules: smoothing).
-export const BODY_SMOOTHING_FACTOR = 0.3
+// How many times per second a bone's smoothed rotation closes the gap to
+// its target, so the avatar doesn't jitter (Retargeting rules: smoothing).
+// A rate, not a fraction: smoothingAlpha turns this into the actual
+// slerp fraction for however much time elapsed this render, so the
+// perceived smoothing doesn't change with the render rate.
+export const BODY_SMOOTHING_RATE = 20
 
 export interface BodyDriver {
-  update(vrm: VRM, frame: PoseFrame): void
+  update(vrm: VRM, frame: PoseFrame, delta: number): void
 }
 
 // Smoothing needs to remember each bone's current LOCAL rotation between
@@ -40,13 +44,13 @@ export function createBodyDriver(): BodyDriver {
   // VRM, and records its resulting world rotation (BONE_HIERARCHY is
   // parent-first, so worldRotations[parent] here is already this frame's
   // value).
-  function easeAndApply(vrm: VRM, bone: RetargetBoneName, parent: RetargetBoneName | null, target: Quaternion) {
+  function easeAndApply(vrm: VRM, bone: RetargetBoneName, parent: RetargetBoneName | null, target: Quaternion, alpha: number) {
     let smoothed = current.get(bone)
     if (!smoothed) {
       smoothed = new Quaternion()
       current.set(bone, smoothed)
     }
-    smoothed.slerp(target, BODY_SMOOTHING_FACTOR)
+    smoothed.slerp(target, alpha)
     vrm.humanoid.getNormalizedBoneNode(bone)?.quaternion.copy(smoothed)
 
     const parentWorldRotation = parent ? (worldRotations[parent] ?? new Quaternion()) : new Quaternion()
@@ -54,7 +58,9 @@ export function createBodyDriver(): BodyDriver {
   }
 
   return {
-    update(vrm, frame) {
+    update(vrm, frame, delta) {
+      const alpha = smoothingAlpha(BODY_SMOOTHING_RATE, delta)
+
       // First pass: ease every bone with no target this frame (its
       // joints are missing or below the visibility threshold) back
       // toward rest -- docs/protocol.md says a low-visibility joint is
@@ -65,7 +71,7 @@ export function createBodyDriver(): BodyDriver {
       const firstPassTargets = computeBodyPose(frame, worldRotations)
       for (const { bone, parent } of BONE_HIERARCHY) {
         if (!firstPassTargets[bone]) {
-          easeAndApply(vrm, bone, parent, new Quaternion())
+          easeAndApply(vrm, bone, parent, new Quaternion(), alpha)
         }
       }
 
@@ -78,7 +84,7 @@ export function createBodyDriver(): BodyDriver {
       for (const { bone, parent } of BONE_HIERARCHY) {
         const target = secondPassTargets[bone]
         if (target) {
-          easeAndApply(vrm, bone, parent, target)
+          easeAndApply(vrm, bone, parent, target, alpha)
         }
       }
     },
