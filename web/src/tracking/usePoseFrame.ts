@@ -33,7 +33,12 @@ const LOG_INTERVAL_MS = 500
 // data or audio is ever stored" rule is about persistence, not logging,
 // but this sits uneasily next to it regardless. Opt in locally via .env
 // (VITE_DEBUG_TRACKING_LOG=true) when actually debugging tracking output.
-const DEBUG_TRACKING_LOG = import.meta.env.VITE_DEBUG_TRACKING_LOG === 'true'
+// Read fresh at each check (not hoisted into a module-level constant,
+// matching connection/signallingUrl.ts's own convention) so tests can
+// control it with vi.stubEnv without needing to reset/re-import the module.
+function debugTrackingLogEnabled(): boolean {
+  return import.meta.env.VITE_DEBUG_TRACKING_LOG === 'true'
+}
 
 // Neither the WASM runtime fetch nor a landmarker's model fetch has a
 // deadline of its own. On a slow network or a misconfigured static host,
@@ -183,7 +188,7 @@ export function usePoseFrame(
           seqRef.current += 1
           setFrame(poseFrame)
 
-          if (DEBUG_TRACKING_LOG && now - lastLogTime > LOG_INTERVAL_MS) {
+          if (debugTrackingLogEnabled() && now - lastLogTime > LOG_INTERVAL_MS) {
             lastLogTime = now
             console.log('[tracking] pose frame', poseFrame)
           }
