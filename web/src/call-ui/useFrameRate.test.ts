@@ -43,4 +43,30 @@ describe('useFrameRate', () => {
     const { result } = renderHook(() => useFrameRate(null))
     expect(result.current).toBe(0)
   })
+
+  it('decays to 0 once frames stop arriving, without waiting for a new frame', () => {
+    let now = 0
+    vi.useFakeTimers()
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+
+    const { result, rerender } = renderHook((seq: number | null) => useFrameRate(seq), {
+      initialProps: null as number | null,
+    })
+
+    act(() => {
+      rerender(1)
+    })
+    expect(result.current).toBe(1)
+
+    // No new frame arrives (seq stays 1, so the frame-driven effect never
+    // reruns), but enough time passes that the frame is outside the
+    // one-second window -- the periodic check should still decay fps to 0.
+    now += 2000
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+
+    expect(result.current).toBe(0)
+    vi.useRealTimers()
+  })
 })
