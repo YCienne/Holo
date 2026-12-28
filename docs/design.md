@@ -68,7 +68,7 @@ Messages are listed in [`protocol.md`](protocol.md).
 
 React, TypeScript and Vite; MediaPipe Tasks Vision; Three.js through React Three Fiber with
 `@pixiv/three-vrm`; browser WebRTC; Python, FastAPI and WebSockets for signalling. Tests use
-Vitest, pytest and Playwright. The frontend is hosted on Vercel and the server on Render.
+Vitest, pytest and Playwright. The frontend and the server are both hosted on Render.
 There is no database until phase 4 (Postgres).
 
 ## Phases

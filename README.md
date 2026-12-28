@@ -58,22 +58,17 @@ pytest
 
 ## Deploying
 
-The server runs on Render and the web app on Vercel. Both can deploy from this GitHub repository.
-Each needs the other's address, so the server goes first.
+Both halves run on Render: the signalling server as a web service and the web app as a static
+site. [`render.yaml`](render.yaml) describes them.
 
-1. **Server.** In Render, create a new Blueprint from this repository and choose the branch to
-   deploy. It reads [`render.yaml`](render.yaml). When it asks for `CORS_ORIGINS`, enter
-   `http://localhost:5173` for now. Once it is live, `https://<server>.onrender.com/health` should
-   show `{"status":"ok"}`.
-2. **Web app.** In Vercel, import this repository. Set the root directory to `web`, and add the
-   environment variable `VITE_SIGNALLING_URL` with the server's address:
-   `https://<server>.onrender.com`, with no slash at the end. It is built into the app, so changing
-   it later needs a new deployment.
-3. **Branch.** Vercel deploys `main` unless told otherwise. To deploy another branch, change it in
-   Project Settings, Environments, Production, Branch Tracking, then deploy again.
-4. **Connect them.** In Render, set `CORS_ORIGINS` to the web app's address, such as
-   `https://<app>.vercel.app`, with no slash at the end. Without it the browser blocks the app from
-   creating rooms.
+1. In Render, create a new Blueprint from this repository and choose the branch to deploy. Later
+   pushes to that branch update both services.
+2. Check that `https://holo-signalling.onrender.com/health` shows `{"status":"ok"}`, then open
+   `https://holo-call.onrender.com`.
+
+If Render gives a service a different address, for example because the name is taken, update
+`CORS_ORIGINS` (the web app's address) and `VITE_SIGNALLING_URL` (the server's address) in
+`render.yaml` to match. If they are wrong, the browser blocks the app from creating rooms.
 
 Good to know:
 

@@ -65,7 +65,7 @@ Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff 
 - [ ] 4. Reconnecting: show "Reconnecting", retry for about 30 seconds, then end the call with a reason.
 - [ ] 5. TURN relay: support TURN servers and short-lived credentials in `/ice-config`.
 - [ ] 6. Measure delay end to end and record it in `docs/measurements.md`.
-- [ ] 7. Deploy the frontend to Vercel and the server to Render; document the steps in `README.md`.
+- [ ] 7. Deploy the frontend and the server to Render; document the steps in `README.md`.
  
 ## Phase 4: Accounts and history
 Gate: I can call a saved contact from their profile

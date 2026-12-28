@@ -18,7 +18,7 @@ from app.rooms import RoomResponse, rooms
 load_dotenv()  # loads server/.env (gitignored) if present, before anything reads os.environ
 
 # The web app calls /rooms and /ice-config as plain fetch()es from its own
-# origin (the Vite dev server in development, Vercel in production), which
+# origin (the Vite dev server in development, its Render address in production), which
 # the browser blocks without this: WebSocket upgrades aren't subject to the
 # same-origin fetch() restriction, but these HTTP endpoints are.
 DEFAULT_CORS_ORIGINS = "http://localhost:5173"
