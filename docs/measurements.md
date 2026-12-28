@@ -17,7 +17,8 @@ or late frames are skipped, so a device may track slightly faster than this:
 | PC              | iPhone   | 20                        |
 
 The avatar was judged to follow smoothly, and voice was clear in both directions. The iPhone was on
-mobile data and the PC was connected through a hotspot. End-to-end delay was not measured.
+mobile data and the PC used that iPhone's hotspot, so both were on one local network: this does not
+show that a call works across two networks. End-to-end delay was not measured.
 
 ## Tracking setups on the PC (28 December 2026)
 
