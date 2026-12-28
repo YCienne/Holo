@@ -100,6 +100,12 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
   return (
     <div className="call-screen">
       {errorMessage && <p className="call-screen__error">{errorMessage}</p>}
+      {/* Until the first frame, not just until the models have loaded: the
+          first detection also has to prepare the GPU, which can take as long
+          as the download. */}
+      {hologramOn && !errorMessage && !tracking.frame && (
+        <p>Getting your avatar ready. The first time can take a minute or two.</p>
+      )}
       <AvatarScene poseFrameRef={receivedFrameRef} />
       <RemoteAudio stream={call.remoteAudio} />
       <HologramPausedLabel show={!peerHologramOn} />

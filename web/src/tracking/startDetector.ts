@@ -2,8 +2,11 @@ import type { DetectionByKind, DetectorCommand, DetectorDelegate, DetectorEvent,
 
 // Neither the WASM runtime fetch nor the model fetch has a deadline of its
 // own. On a slow network or a misconfigured static host either can stall
-// forever, so a stall is turned into an error the user can see.
-export const DETECTOR_LOAD_TIMEOUT_MS = 30000
+// forever, so a stall is turned into an error the user can see. The limit
+// is long because a first visit downloads about 13 MB (later ones use the
+// browser's cache), which took 24 s on a home connection and can take far
+// longer on mobile data. A download that fails outright reports at once.
+export const DETECTOR_LOAD_TIMEOUT_MS = 120000
 
 export interface DetectorCallbacks<K extends DetectorKind> {
   onReady: () => void
