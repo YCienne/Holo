@@ -22,7 +22,7 @@ Check: `git status`
  
 ## Phase 1: Solo tracking demo
 Gate: The avatar follows me smoothly on my PC
-Approved: no
+Approved: yes
 Check: `cd web && npm run lint && npm run test -- --run`
  
 - [x] 1. Set up `web/` with Vite, React, TypeScript, ESLint, Prettier and Vitest, with one passing placeholder test.

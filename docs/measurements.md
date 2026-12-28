@@ -15,7 +15,8 @@ The counter shows pose frames **received**, so each screen shows how fast the ot
 | iPhone 12       | PC       | 33                       |
 | PC              | iPhone   | 20                       |
 
-The avatar was judged to follow smoothly. End-to-end delay was not measured.
+The avatar was judged to follow smoothly, and voice was clear in both directions. The iPhone was on
+mobile data and the PC was connected through a hotspot. End-to-end delay was not measured.
 
 ## Tracking setups on the PC (28 December 2026)
 
