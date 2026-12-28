@@ -5,21 +5,26 @@ export interface RemoteAudioProps {
 }
 
 // Plays the other person's voice. Browsers, phones especially, can refuse
-// to start sound until the user taps something, so a refusal shows a
-// button (the tap is what unlocks it) instead of leaving the call silent.
+// to start sound until the user taps something, so any failure shows a
+// button to try again (the tap is what unlocks it) instead of leaving the
+// call silent.
 export function RemoteAudio({ stream }: RemoteAudioProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const [blocked, setBlocked] = useState(false)
 
   function play(audio: HTMLAudioElement): void {
+    const startedWith = audio.srcObject
+    // The result can arrive after the stream was replaced or the call ended;
+    // only the stream that is attached now decides whether to show the button.
+    const isCurrent = () => audio.srcObject === startedWith
     audio.play().then(
       () => {
-        setBlocked(false)
+        if (isCurrent()) setBlocked(false)
       },
       (error: unknown) => {
-        // Other failures (AbortError, when the stream is replaced or the
-        // call ends mid-start) are not something a tap would solve.
-        if (error instanceof DOMException && error.name === 'NotAllowedError') setBlocked(true)
+        if (!isCurrent()) return
+        console.warn("[call] could not play the other person's voice", error)
+        setBlocked(true)
       },
     )
   }

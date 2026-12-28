@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RemoteAudio } from './RemoteAudio'
 
 const stream = {} as MediaStream
@@ -29,6 +29,7 @@ describe('RemoteAudio', () => {
   })
 
   it('offers a tap to start when the browser blocks sound, and hides it once playing', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     play.mockRejectedValueOnce(new DOMException('blocked', 'NotAllowedError'))
     render(<RemoteAudio stream={stream} />)
 
@@ -38,6 +39,23 @@ describe('RemoteAudio', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button')).toBeNull()
     })
+  })
+
+  it('ignores the result of an attempt whose stream has been replaced', async () => {
+    let rejectFirst: (error: Error) => void = () => {}
+    play.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectFirst = reject
+      }),
+    )
+    const { rerender } = render(<RemoteAudio stream={stream} />)
+    rerender(<RemoteAudio stream={{} as MediaStream} />)
+
+    await act(async () => {
+      rejectFirst(new DOMException('replaced', 'AbortError'))
+      await Promise.resolve()
+    })
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('lets go of the stream on unmount', () => {
