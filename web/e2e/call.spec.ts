@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 // and microphone are Chrome's fake devices (see playwright.config.ts), so
 // no real hardware is ever touched.
 test('two browsers join the same room, connect and exchange movement', async ({ browser }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(300_000) // longer than every wait below added together
   const contextA = await browser.newContext({ permissions: ['camera', 'microphone'] })
   const contextB = await browser.newContext({ permissions: ['camera', 'microphone'] })
 
