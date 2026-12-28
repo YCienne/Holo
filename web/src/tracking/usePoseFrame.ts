@@ -26,6 +26,51 @@ const FACE_MODEL_ASSET_PATH = `${import.meta.env.BASE_URL}models/face_landmarker
 // the console. This just throttles what we print, not the tracking itself.
 const LOG_INTERVAL_MS = 500
 
+// Neither the WASM runtime fetch nor a landmarker's model fetch has a
+// deadline of its own. On a slow network or a misconfigured static host,
+// either can stall forever, leaving status stuck on 'loading' with no
+// error and no retry. Race each against a timer so a stall surfaces as a
+// recoverable error instead.
+const WASM_LOAD_TIMEOUT_MS = 15000
+const LANDMARKER_LOAD_TIMEOUT_MS = 15000
+
+interface TimedLoad<T> {
+  promise: Promise<T>
+  // Clears the pending timer immediately (e.g. on unmount or a retry),
+  // instead of leaving it running for up to the full timeout after
+  // nothing is listening to it anymore.
+  cancel: () => void
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string, onLateSettle?: (value: T) => void): TimedLoad<T> {
+  let timedOut = false
+  let timeoutId: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timeoutId = setTimeout(() => {
+      timedOut = true
+      reject(new Error(message))
+    }, ms)
+  })
+
+  // If the load does eventually finish after timing out, hand its result
+  // to the caller to dispose -- the race below has already rejected by
+  // then, so nothing else will ever see this result.
+  promise.then((value) => {
+    if (timedOut) onLateSettle?.(value)
+  }, () => {})
+
+  const guarded = Promise.race([promise, timeout]).finally(() => {
+    clearTimeout(timeoutId)
+  })
+
+  return {
+    promise: guarded,
+    cancel: () => {
+      clearTimeout(timeoutId)
+    },
+  }
+}
+
 // Not every browser/device can initialize the GPU delegate. Retrying on
 // CPU -- slower, but far more broadly supported -- means a GPU failure
 // doesn't stop tracking from starting at all. isCancelled is checked
@@ -93,6 +138,21 @@ export function usePoseFrame(
     let lastLogTime = 0
     let poseLandmarker: PoseLandmarker | null = null
     let faceLandmarker: FaceLandmarker | null = null
+    let cancelWasmLoad: (() => void) | null = null
+    let cancelPoseLoad: (() => void) | null = null
+    let cancelFaceLoad: (() => void) | null = null
+
+    // Several independent checks below may all decide to close the same
+    // landmarker (effect cancelled, sibling failed, its own load timed out
+    // but it arrived late anyway, ...); close idempotently so whichever
+    // notices first wins and the rest are no-ops.
+    const closedLandmarkers = new WeakSet<{ close(): void }>()
+    function closeOnce(landmarker: { close(): void }) {
+      if (!closedLandmarkers.has(landmarker)) {
+        closedLandmarkers.add(landmarker)
+        landmarker.close()
+      }
+    }
 
     function detectFrame() {
       const video = videoRef.current
@@ -143,20 +203,30 @@ export function usePoseFrame(
     }
 
     async function start() {
-      const vision = await FilesetResolver.forVisionTasks(WASM_BASE_PATH)
-      const posePromise = createPoseLandmarker(vision, () => cancelled)
-      const facePromise = createFaceLandmarker(vision, () => cancelled)
+      const wasmLoad = withTimeout(
+        FilesetResolver.forVisionTasks(WASM_BASE_PATH),
+        WASM_LOAD_TIMEOUT_MS,
+        'Timed out loading the tracking runtime',
+      )
+      cancelWasmLoad = wasmLoad.cancel
+      const vision = await wasmLoad.promise
 
-      // Several independent checks below may all decide to close the same
-      // landmarker (effect cancelled, sibling failed, ...); close idempotently
-      // so whichever notices first wins and the rest are no-ops.
-      const closedLandmarkers = new WeakSet<{ close(): void }>()
-      function closeOnce(landmarker: { close(): void }) {
-        if (!closedLandmarkers.has(landmarker)) {
-          closedLandmarkers.add(landmarker)
-          landmarker.close()
-        }
-      }
+      const poseLoad = withTimeout(
+        createPoseLandmarker(vision, () => cancelled),
+        LANDMARKER_LOAD_TIMEOUT_MS,
+        'Timed out loading the pose model',
+        closeOnce,
+      )
+      const faceLoad = withTimeout(
+        createFaceLandmarker(vision, () => cancelled),
+        LANDMARKER_LOAD_TIMEOUT_MS,
+        'Timed out loading the face model',
+        closeOnce,
+      )
+      cancelPoseLoad = poseLoad.cancel
+      cancelFaceLoad = faceLoad.cancel
+      const posePromise = poseLoad.promise
+      const facePromise = faceLoad.promise
 
       // If the effect is disabled/unmounted while a landmarker is still
       // being created, close it as soon as it does fulfill -- independent
@@ -208,6 +278,9 @@ export function usePoseFrame(
     return () => {
       cancelled = true
       cancelAnimationFrame(animationFrameId)
+      cancelWasmLoad?.()
+      cancelPoseLoad?.()
+      cancelFaceLoad?.()
       poseLandmarker?.close()
       faceLandmarker?.close()
     }

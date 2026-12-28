@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
 import type { FaceLandmarkerResult, PoseLandmarkerResult } from '@mediapipe/tasks-vision'
 import { usePoseFrame } from './usePoseFrame'
@@ -257,6 +257,98 @@ describe('usePoseFrame', () => {
       expect(result.current.status).toBe('error')
     })
     expect(result.current.error).toBe('WASM load failed')
+  })
+
+  it('times out instead of hanging forever when the WASM runtime fetch stalls', async () => {
+    stubAnimationFrame()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.mocked(FilesetResolver.forVisionTasks).mockReturnValue(new Promise(() => {}))
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    expect(result.current.status).toBe('error')
+    expect(result.current.error).toBe('Timed out loading the tracking runtime')
+
+    vi.useRealTimers()
+  })
+
+  it('times out instead of hanging forever when a landmarker model fetch stalls', async () => {
+    stubAnimationFrame()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
+      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
+      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
+    })
+    vi.mocked(PoseLandmarker.createFromOptions).mockReturnValue(new Promise(() => {}))
+    vi.mocked(FaceLandmarker.createFromOptions).mockReturnValue(new Promise(() => {}))
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    expect(result.current.status).toBe('error')
+    expect(result.current.error).toBe('Timed out loading the pose model')
+
+    vi.useRealTimers()
+  })
+
+  it('closes a landmarker that finishes loading after its own timeout already fired', async () => {
+    stubAnimationFrame()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
+      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
+      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
+    })
+    const poseLoadControl: { resolve: ((pose: PoseLandmarker) => void) | null } = { resolve: null }
+    vi.mocked(PoseLandmarker.createFromOptions).mockReturnValue(
+      new Promise((resolve) => {
+        poseLoadControl.resolve = resolve
+      }),
+    )
+    vi.mocked(FaceLandmarker.createFromOptions).mockResolvedValue({
+      detectForVideo: vi.fn().mockReturnValue(fakeFaceResult()),
+      close: vi.fn(),
+    } as unknown as FaceLandmarker)
+    const videoRef = { current: fakeVideo() }
+
+    renderHook(() => usePoseFrame(videoRef, true))
+
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    const closeLatePose = vi.fn()
+    poseLoadControl.resolve?.({ detectForVideo: vi.fn(), close: closeLatePose } as unknown as PoseLandmarker)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(closeLatePose).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it('cancels pending load timers on unmount so they do not fire after the hook is gone', () => {
+    stubAnimationFrame()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.mocked(FilesetResolver.forVisionTasks).mockReturnValue(new Promise(() => {}))
+    const videoRef = { current: fakeVideo() }
+
+    const { unmount } = renderHook(() => usePoseFrame(videoRef, true))
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+    unmount()
+
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
   })
 
   it('closes the landmarker that did create successfully when the other one fails to load', async () => {

@@ -20,7 +20,8 @@ export function useVrm(url: string): AvatarState {
     let cancelled = false
     let loaded: VRM | null = null
 
-    loadVrm(url)
+    const { promise, cancel } = loadVrm(url)
+    promise
       .then((result) => {
         if (cancelled) {
           VRMUtils.deepDispose(result.scene)
@@ -38,6 +39,7 @@ export function useVrm(url: string): AvatarState {
 
     return () => {
       cancelled = true
+      cancel()
       if (loaded) {
         VRMUtils.deepDispose(loaded.scene)
       }
