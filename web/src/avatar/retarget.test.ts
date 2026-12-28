@@ -37,8 +37,20 @@ describe('computeAimRotation', () => {
   })
 
   it('gives a 90-degree rotation when the direction turns by 90 degrees', () => {
-    const rotation = computeAimRotation(new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 0, 0), new Vector3(0, 1, 0))
+    const restDirection = new Vector3(1, 0, 0)
+    const observedDirection = new Vector3(0, 1, 0)
+    const rotation = computeAimRotation(new Vector3(0, 0, 0), restDirection, new Vector3(0, 0, 0), observedDirection)
+
     expect(rotation.angleTo(new Quaternion())).toBeCloseTo(Math.PI / 2, 5)
+
+    // The angle alone doesn't pin down the axis: a 90-degree rotation
+    // about a completely unrelated axis would pass the check above
+    // without actually turning restDirection to face observedDirection.
+    // Apply the rotation and check it lands on the right target.
+    const rotated = restDirection.clone().applyQuaternion(rotation)
+    expect(rotated.x).toBeCloseTo(observedDirection.x, 5)
+    expect(rotated.y).toBeCloseTo(observedDirection.y, 5)
+    expect(rotated.z).toBeCloseTo(observedDirection.z, 5)
   })
 })
 
