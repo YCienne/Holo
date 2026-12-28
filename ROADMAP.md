@@ -22,18 +22,18 @@ Check: `git status`
  
 ## Phase 1: Solo tracking demo
 Gate: The avatar follows me smoothly on my PC
-Approved: no
+Approved: yes
 Check: `cd web && npm run lint && npm run test -- --run`
  
 - [x] 1. Set up `web/` with Vite, React, TypeScript, ESLint, Prettier and Vitest, with one passing placeholder test.
 - [x] 2. `media`: open the webcam and show my camera on screen (for development only).
 - [x] 3. `tracking`: run Pose Landmarker on each frame and log the world landmarks.
 - [x] 4. `tracking`: add Face Landmarker with blendshapes and head pose; produce one `PoseFrame` type.
-- [ ] 5. `avatar`: load a test VRM avatar in a React Three Fiber scene. (review)
-- [ ] 6. `avatar`: drive the avatar's head and face from the `PoseFrame` (head pose and blendshapes mapped to VRM expressions). (review)
-- [ ] 7. `avatar`: write the retargeting for the spine, neck and arms (see Retargeting rules in CLAUDE.md), add smoothing, and hide joints with low visibility. (review)
-- [ ] 8. `call-ui`: show the mirrored self-preview in a corner and an on-screen frame-rate counter. (review)
-- [ ] 9. Measure the frame rate on my PC and write the result in `docs/measurements.md`. (review)
+- [x] 5. `avatar`: load a test VRM avatar in a React Three Fiber scene. (review)
+- [x] 6. `avatar`: drive the avatar's head and face from the `PoseFrame` (head pose and blendshapes mapped to VRM expressions). (review)
+- [x] 7. `avatar`: write the retargeting for the spine, neck and arms (see Retargeting rules in CLAUDE.md), add smoothing, and hide joints with low visibility. (review)
+- [x] 8. `call-ui`: show the mirrored self-preview in a corner and an on-screen frame-rate counter. (review)
+- [x] 9. Measure the frame rate on my PC and write the result in `docs/measurements.md`. (review)
  
 ## Phase 2: Two-browser call
 Gate: A full call works across two different networks
