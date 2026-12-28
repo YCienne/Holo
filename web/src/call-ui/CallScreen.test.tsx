@@ -106,6 +106,20 @@ describe('CallScreen', () => {
     expect(screen.getByText('Mute')).toBeInTheDocument()
   })
 
+  it('shows the camera in the preview when it was ready before the call connected', async () => {
+    const stream = fakeMediaStream()
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValue(stream)
+    render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={vi.fn()} />)
+
+    // The waiting screen has no video element, and tracking reads its
+    // camera frames from that element once the call screen replaces it.
+    expect(await screen.findByText('Waiting for the other person to join...')).toBeInTheDocument()
+    expect(document.querySelector('video')).toBeNull()
+    await connectCall()
+
+    expect(document.querySelector('video')?.srcObject).toBe(stream)
+  })
+
   it('sends bye and ends the call when hanging up', async () => {
     const onEnded = vi.fn()
     render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={onEnded} />)
