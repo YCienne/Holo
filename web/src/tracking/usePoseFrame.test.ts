@@ -153,6 +153,7 @@ describe('usePoseFrame', () => {
     expect(result.current.frame).not.toBeNull()
     expect(result.current.frame?.face).toEqual({ jawOpen: 0.1 })
     expect(result.current.frame?.seq).toBe(0)
+    expect(result.current.frameRef.current).toBe(result.current.frame)
   })
 
   it('increments seq on each detected frame', async () => {
@@ -171,6 +172,7 @@ describe('usePoseFrame', () => {
     await waitFor(() => {
       expect(result.current.frame?.seq).toBe(1)
     })
+    expect(result.current.frameRef.current).toBe(result.current.frame)
   })
 
   it('keeps seq counting across a hologram pause and resume instead of restarting at 0', async () => {

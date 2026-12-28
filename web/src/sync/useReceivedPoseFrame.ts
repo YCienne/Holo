@@ -1,21 +1,38 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import type { PoseFrame } from '../shared'
 import { createFrameReceiver } from './createFrameReceiver'
+
+export interface ReceivedPoseFrame {
+  frame: PoseFrame | null
+  // Mirrors `frame`, updated in the same place, for a consumer (AvatarScene)
+  // that reads the latest frame on its own render loop (R3F's useFrame)
+  // rather than needing a React re-render for every single one.
+  frameRef: RefObject<PoseFrame | null>
+}
 
 // Wires an RTCDataChannel (the `movement` channel from `connection`) to a
 // frame receiver, exposing the latest PoseFrame received from the other
 // peer. A fresh receiver is created per channel, so "last applied seq"
 // tracking starts over on every new connection.
-export function useReceivedPoseFrame(channel: RTCDataChannel | null): PoseFrame | null {
+export function useReceivedPoseFrame(channel: RTCDataChannel | null): ReceivedPoseFrame {
   const [frame, setFrame] = useState<PoseFrame | null>(null)
+  const frameRef = useRef<PoseFrame | null>(null)
   // Resets `frame` during render when the channel changes (a new
   // connection), rather than in an effect, following React's own pattern
-  // for adjusting state in response to a changed prop.
+  // for adjusting state in response to a changed prop. React forbids
+  // writing a ref during render, so frameRef is reset in a layout effect:
+  // that runs as part of the same commit, before the avatar's next
+  // animation frame could read the old connection's pose.
   const [trackedChannel, setTrackedChannel] = useState(channel)
   if (channel !== trackedChannel) {
     setTrackedChannel(channel)
     setFrame(null)
   }
+
+  useLayoutEffect(() => {
+    frameRef.current = null
+  }, [channel])
 
   useEffect(() => {
     if (!channel) return
@@ -25,7 +42,10 @@ export function useReceivedPoseFrame(channel: RTCDataChannel | null): PoseFrame 
     function handleMessage(event: MessageEvent<unknown>): void {
       if (typeof event.data !== 'string') return
       const received = receiver.receive(event.data)
-      if (received) setFrame(received)
+      if (received) {
+        frameRef.current = received
+        setFrame(received)
+      }
     }
 
     channel.addEventListener('message', handleMessage)
@@ -34,5 +54,5 @@ export function useReceivedPoseFrame(channel: RTCDataChannel | null): PoseFrame 
     }
   }, [channel])
 
-  return frame
+  return { frame, frameRef }
 }
