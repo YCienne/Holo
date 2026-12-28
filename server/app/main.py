@@ -1,7 +1,7 @@
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.ice_config import IceConfigResponse, get_ice_config
@@ -45,9 +45,13 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/ice-config")
-async def ice_config() -> IceConfigResponse:
-    return get_ice_config()
+# Unset fields are left out: a browser would read `"username": null` on a STUN
+# server as the text "null".
+@app.get("/ice-config", response_model_exclude_none=True)
+async def ice_config(response: Response) -> IceConfigResponse:
+    # The response can hold credentials that expire, so it must not be cached.
+    response.headers["Cache-Control"] = "no-store"
+    return await get_ice_config()
 
 
 @app.post("/rooms", status_code=201)

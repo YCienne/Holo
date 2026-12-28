@@ -23,6 +23,24 @@ describe('parseIceConfig', () => {
   it('rejects an ice server with a non-string url', () => {
     expect(parseIceConfig({ iceServers: [{ urls: [42] }] })).toBeNull()
   })
+
+  it('keeps the credentials of a TURN server', () => {
+    const data = {
+      iceServers: [
+        { urls: ['stun:a.example.com'] },
+        { urls: ['turn:b.example.com'], username: 'test-user', credential: 'test-credential' },
+      ],
+    }
+    expect(parseIceConfig(data)).toEqual(data)
+  })
+
+  it.each(['turn:b.example.com', 'turns:b.example.com'])(
+    'rejects %s without complete credentials',
+    (url) => {
+      expect(parseIceConfig({ iceServers: [{ urls: url }] })).toBeNull()
+      expect(parseIceConfig({ iceServers: [{ urls: [url], username: 'test-user' }] })).toBeNull()
+    },
+  )
 })
 
 describe('fetchIceConfig', () => {

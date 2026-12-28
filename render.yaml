@@ -19,6 +19,11 @@ services:
       # The web app's address, with no slash at the end.
       - key: CORS_ORIGINS
         value: https://holo-call.onrender.com
+      # The TURN relay key. Secrets, so they are set in the Render dashboard.
+      - key: TURN_KEY_ID
+        sync: false
+      - key: TURN_KEY_API_TOKEN
+        sync: false
 
   - type: web
     name: holo-call

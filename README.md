@@ -74,8 +74,23 @@ Good to know:
 
 - Render's free servers sleep after 15 minutes without traffic and take about a minute to wake.
   Rooms are kept in memory, so they are lost when the server sleeps or restarts.
-- There is no TURN relay yet, so two people on strict networks, such as some mobile data
-  connections, may not be able to connect.
+- Without a TURN relay, two people on strict networks, such as some mobile data connections, may
+  not be able to connect.
+
+### TURN relay
+
+Holo uses [Cloudflare Realtime TURN](https://developers.cloudflare.com/realtime/turn/) when a
+direct connection is not possible. Voice and movement stay encrypted, so the relay cannot read them.
+
+1. In the Cloudflare dashboard, go to **Realtime > TURN Server** and create a TURN key. The secret
+   is only shown once.
+2. In Render, open `holo-signalling` > **Environment** and add `TURN_KEY_ID` (the key ID) and
+   `TURN_KEY_API_TOKEN` (the secret). For local use, put them in `server/.env`. Never commit them.
+3. After the server restarts, `/ice-config` should list `turn:` addresses. If it shows only
+   `stun:`, look for a "TURN credentials" warning in the server's logs.
+
+`/ice-config` is public and has no rate limit, so anyone could use the relay allowance. Add limits
+before a wider launch.
 
 ## Repository layout
 
