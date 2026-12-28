@@ -17,6 +17,9 @@ connection.
 1. `media` opens the camera and microphone.
 2. `tracking` turns camera frames into a `PoseFrame`: body landmarks, head pose and face
    blendshapes.
+   Pose and face detection each run in their own web worker, so a slow detection never blocks
+   rendering. A busy detector skips camera frames instead of queueing them, and each pose result is
+   paired with the newest face result. The camera frames never leave the browser.
 3. `sync` packs the `PoseFrame` into a `pose` message, and unpacks it on the other side.
 4. `connection` handles signalling and the `RTCPeerConnection`.
 5. `avatar` loads the VRM model and drives its bones and face.
