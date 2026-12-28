@@ -23,7 +23,8 @@ connection.
 3. `sync` packs the `PoseFrame` into a `pose` message, and unpacks it on the other side.
 4. `connection` handles signalling and the `RTCPeerConnection`.
 5. `avatar` loads the VRM model and drives its bones and face.
-6. `call-ui` provides the screens, controls, labels and a small mirrored self-preview.
+6. `call-ui` provides the screens, controls, labels and a small mirrored self-preview, and plays
+   the other person's voice.
 
 A FastAPI server does signalling only: it puts two people in a room and passes WebRTC setup
 messages between them. Movement and voice go over the WebRTC connection, through a TURN relay

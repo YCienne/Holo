@@ -15,7 +15,12 @@ function fakeStreamWithTracks(kinds: string[]): MediaStream {
 }
 
 function handlers() {
-  return { onIceCandidate: vi.fn(), onConnectionStateChange: vi.fn(), onDataChannels: vi.fn() }
+  return {
+    onIceCandidate: vi.fn(),
+    onConnectionStateChange: vi.fn(),
+    onDataChannels: vi.fn(),
+    onRemoteAudio: vi.fn(),
+  }
 }
 
 beforeEach(() => {
@@ -64,9 +69,21 @@ describe('createPeerConnection', () => {
     expect(addedKinds).toEqual(['audio'])
   })
 
+  it('hands over the remote audio stream, and ignores any other track kind', () => {
+    const onRemoteAudio = vi.fn()
+    createPeerConnection({ iceServers: [] }, { ...handlers(), onRemoteAudio })
+    const stream = fakeStreamWithTracks(['audio'])
+
+    latestPeerConnection().ontrack?.({ track: { kind: 'video' }, streams: [stream] })
+    expect(onRemoteAudio).not.toHaveBeenCalled()
+
+    latestPeerConnection().ontrack?.({ track: { kind: 'audio' }, streams: [stream] })
+    expect(onRemoteAudio).toHaveBeenCalledExactlyOnceWith(stream)
+  })
+
   it('forwards local ICE candidates to the handler', () => {
     const onIceCandidate = vi.fn()
-    createPeerConnection({ iceServers: [] }, { onIceCandidate, onConnectionStateChange: vi.fn(), onDataChannels: vi.fn() })
+    createPeerConnection({ iceServers: [] }, { ...handlers(), onIceCandidate })
     const candidate = { candidate: 'c' } as unknown as RTCIceCandidate
 
     latestPeerConnection().onicecandidate?.({ candidate })
@@ -76,7 +93,7 @@ describe('createPeerConnection', () => {
 
   it('does not forward the null end-of-candidates signal', () => {
     const onIceCandidate = vi.fn()
-    createPeerConnection({ iceServers: [] }, { onIceCandidate, onConnectionStateChange: vi.fn(), onDataChannels: vi.fn() })
+    createPeerConnection({ iceServers: [] }, { ...handlers(), onIceCandidate })
 
     latestPeerConnection().onicecandidate?.({ candidate: null })
 
@@ -85,7 +102,7 @@ describe('createPeerConnection', () => {
 
   it('forwards connection state changes to the handler', () => {
     const onConnectionStateChange = vi.fn()
-    createPeerConnection({ iceServers: [] }, { onIceCandidate: vi.fn(), onConnectionStateChange, onDataChannels: vi.fn() })
+    createPeerConnection({ iceServers: [] }, { ...handlers(), onConnectionStateChange })
     const pc = latestPeerConnection()
 
     pc.connectionState = 'connected'
@@ -119,7 +136,7 @@ describe('createPeerConnection', () => {
     const onDataChannels = vi.fn()
     const pc = createPeerConnection(
       { iceServers: [] },
-      { onIceCandidate: vi.fn(), onConnectionStateChange: vi.fn(), onDataChannels },
+      { ...handlers(), onDataChannels },
     )
 
     await pc.createOffer()
@@ -134,7 +151,7 @@ describe('createPeerConnection', () => {
     const onDataChannels = vi.fn()
     createPeerConnection(
       { iceServers: [] },
-      { onIceCandidate: vi.fn(), onConnectionStateChange: vi.fn(), onDataChannels },
+      { ...handlers(), onDataChannels },
     )
     const pc = latestPeerConnection()
 

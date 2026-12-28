@@ -19,6 +19,7 @@ export interface CallState {
   status: CallStatus
   error: string | null
   channels: DataChannels | null
+  remoteAudio: MediaStream | null
 }
 
 // Orchestrates the signalling client and the peer connection: who offers
@@ -28,6 +29,7 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
   const [status, setStatus] = useState<CallStatus>('connecting')
   const [error, setError] = useState<string | null>(null)
   const [channels, setChannels] = useState<DataChannels | null>(null)
+  const [remoteAudio, setRemoteAudio] = useState<MediaStream | null>(null)
 
   // Mirrors `status` in a ref so the async message handler below can check
   // the latest value without re-subscribing every time it changes.
@@ -96,6 +98,7 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
         onDataChannels: (newChannels) => {
           setChannels(newChannels)
         },
+        onRemoteAudio: setRemoteAudio,
       })
       peerConnection.addAudioTrack(audioStream)
 
@@ -125,5 +128,5 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
     }
   }, [code, localStream])
 
-  return { status, error, channels }
+  return { status, error, channels, remoteAudio }
 }

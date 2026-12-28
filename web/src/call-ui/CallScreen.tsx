@@ -15,6 +15,7 @@ import { HangUpButton } from './HangUpButton'
 import { HologramPausedLabel } from './HologramPausedLabel'
 import { HologramToggle } from './HologramToggle'
 import { MuteButton } from './MuteButton'
+import { RemoteAudio } from './RemoteAudio'
 import { SelfPreview } from './SelfPreview'
 import { useFrameRate } from './useFrameRate'
 import { WaitingScreen } from './WaitingScreen'
@@ -100,6 +101,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
     <div className="call-screen">
       {errorMessage && <p className="call-screen__error">{errorMessage}</p>}
       <AvatarScene poseFrameRef={receivedFrameRef} />
+      <RemoteAudio stream={call.remoteAudio} />
       <HologramPausedLabel show={!peerHologramOn} />
       <FrameRateCounter fps={fps} />
       <SelfPreview videoRef={videoRef} stream={camera.stream} />
