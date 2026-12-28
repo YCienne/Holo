@@ -1,4 +1,6 @@
-# Render Blueprint for the signalling server. The steps are in README.md.
+# Render Blueprint for Holo: the signalling server and the web app. The
+# steps are in README.md. The two need each other's address, so renaming a
+# service means updating the matching value below.
 services:
   - type: web
     name: holo-signalling
@@ -14,6 +16,21 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
-      # The web app's address. Render asks for it when the Blueprint is created.
+      # The web app's address, with no slash at the end.
       - key: CORS_ORIGINS
-        sync: false
+        value: https://holo-call.onrender.com
+
+  - type: web
+    name: holo-call
+    runtime: static
+    rootDir: web
+    # The build tools are dev dependencies, so make sure they are installed.
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: 24.15.0
+      # The server's address, with no slash at the end. It is built into the
+      # app, so a change needs a new deployment.
+      - key: VITE_SIGNALLING_URL
+        value: https://holo-signalling.onrender.com
