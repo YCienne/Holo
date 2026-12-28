@@ -52,7 +52,10 @@ describe('buildPoseFrame', () => {
 
     const frame = buildPoseFrame(0, 0, fakePoseResult(worldLandmarks), fakeFaceResult([]))
 
-    expect(frame.joints.leftShoulder.y).toBeGreaterThan(frame.joints.leftHip.y)
+    const leftShoulder = frame.joints.leftShoulder
+    const leftHip = frame.joints.leftHip
+    if (!leftShoulder || !leftHip) throw new Error('expected both joints to be present')
+    expect(leftShoulder.y).toBeGreaterThan(leftHip.y)
   })
 
   it('maps blendshape categories to a name-to-score record', () => {

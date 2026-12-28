@@ -1,12 +1,13 @@
 import type { FaceLandmarkerResult, Landmark, PoseLandmarkerResult } from '@mediapipe/tasks-vision'
-import type { Joint, PoseFrame } from '../shared'
+import type { Joint, JointName, PoseFrame } from '../shared'
 import { matrixToQuaternion } from './matrixToQuaternion'
 
 // Indexes into MediaPipe Pose Landmarker's 33-point world-landmark output.
 // Only the joints needed for Phase 1 retargeting (spine, neck, arms, legs)
 // are named here; fingers come later, and face landmarks are covered by
-// Face Landmarker instead.
-const POSE_JOINT_INDEXES: Record<string, number> = {
+// Face Landmarker instead. Keyed by JointName (not a bare string) so this
+// map can't drift from the set PoseFrame.joints is actually allowed to carry.
+const POSE_JOINT_INDEXES: Record<JointName, number> = {
   nose: 0,
   leftShoulder: 11,
   rightShoulder: 12,
@@ -39,8 +40,8 @@ export function buildPoseFrame(
   faceResult: FaceLandmarkerResult,
 ): PoseFrame {
   const worldLandmarks = poseResult.worldLandmarks[0] ?? []
-  const joints: Record<string, Joint> = {}
-  for (const [name, index] of Object.entries(POSE_JOINT_INDEXES)) {
+  const joints: Partial<Record<JointName, Joint>> = {}
+  for (const [name, index] of Object.entries(POSE_JOINT_INDEXES) as [JointName, number][]) {
     const landmark = worldLandmarks.at(index)
     if (landmark) {
       joints[name] = toJoint(landmark)
