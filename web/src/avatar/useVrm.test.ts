@@ -19,7 +19,7 @@ afterEach(() => {
 describe('useVrm', () => {
   it('loads the VRM and reports ready', async () => {
     const fakeVrm = { scene: {} }
-    vi.mocked(loadVrm).mockResolvedValue(fakeVrm as never)
+    vi.mocked(loadVrm).mockReturnValue({ promise: Promise.resolve(fakeVrm as never), cancel: vi.fn() })
 
     const { result } = renderHook(() => useVrm('/avatars/test.vrm'))
 
@@ -31,7 +31,10 @@ describe('useVrm', () => {
   })
 
   it('surfaces an error when loading fails', async () => {
-    vi.mocked(loadVrm).mockRejectedValue(new Error('No VRM data found'))
+    vi.mocked(loadVrm).mockReturnValue({
+      promise: Promise.reject(new Error('No VRM data found')),
+      cancel: vi.fn(),
+    })
 
     const { result } = renderHook(() => useVrm('/avatars/test.vrm'))
 
@@ -43,7 +46,7 @@ describe('useVrm', () => {
 
   it('disposes the VRM scene on unmount', async () => {
     const fakeVrm = { scene: {} }
-    vi.mocked(loadVrm).mockResolvedValue(fakeVrm as never)
+    vi.mocked(loadVrm).mockReturnValue({ promise: Promise.resolve(fakeVrm as never), cancel: vi.fn() })
 
     const { result, unmount } = renderHook(() => useVrm('/avatars/test.vrm'))
     await waitFor(() => {
@@ -53,5 +56,15 @@ describe('useVrm', () => {
     unmount()
 
     expect(vi.mocked(VRMUtils.deepDispose)).toHaveBeenCalledWith(fakeVrm.scene)
+  })
+
+  it('cancels the pending load on unmount so its timer does not outlive the component', () => {
+    const cancel = vi.fn()
+    vi.mocked(loadVrm).mockReturnValue({ promise: new Promise(() => {}), cancel })
+
+    const { unmount } = renderHook(() => useVrm('/avatars/test.vrm'))
+    unmount()
+
+    expect(cancel).toHaveBeenCalledTimes(1)
   })
 })
