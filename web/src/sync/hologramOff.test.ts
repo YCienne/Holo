@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
-import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
-import type { FaceLandmarkerResult, PoseLandmarkerResult } from '@mediapipe/tasks-vision'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { usePoseFrame } from '../tracking'
+import { FakeDetectorWorker, latestDetectorWorker, stubDetectorWorkers } from '../tracking/testSupport/fakeDetectorWorker'
 import { useSendPoseFrame } from './useSendPoseFrame'
 
 // This is the required test from CLAUDE.md non-negotiable #2: turning the
@@ -11,27 +10,15 @@ import { useSendPoseFrame } from './useSendPoseFrame'
 // hook (as the call screen will), so the guarantee is proven end to end,
 // not just within each hook's own unit tests.
 
-vi.mock('@mediapipe/tasks-vision', () => ({
-  FilesetResolver: { forVisionTasks: vi.fn() },
-  PoseLandmarker: { createFromOptions: vi.fn() },
-  FaceLandmarker: { createFromOptions: vi.fn() },
-}))
-
 function fakeVideo(): HTMLVideoElement {
   return { readyState: 2, currentTime: 0 } as unknown as HTMLVideoElement
 }
 
-function fakePoseResult(): PoseLandmarkerResult {
-  return { worldLandmarks: [[{ x: 0, y: 0, z: 0, visibility: 1 }]] } as unknown as PoseLandmarkerResult
-}
-
-function fakeFaceResult(): FaceLandmarkerResult {
-  return {
-    faceBlendshapes: [{ categories: [] }],
-    facialTransformationMatrixes: [
-      { rows: 4, columns: 4, data: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
-    ],
-  } as unknown as FaceLandmarkerResult
+function emitDetections() {
+  act(() => {
+    latestDetectorWorker('face').emit({ type: 'detected', t: 1, detection: { head: [0, 0, 0, 1], face: {} } })
+    latestDetectorWorker('pose').emit({ type: 'detected', t: 1, detection: {} })
+  })
 }
 
 describe('hologram off stops sending pose frames at the source', () => {
@@ -44,21 +31,6 @@ describe('hologram off stops sending pose frames at the source', () => {
     vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrame)
   }
 
-  function stubLandmarkers() {
-    vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
-      wasmLoaderPath: '/wasm/vision_wasm_internal.js',
-      wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
-    })
-    vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({
-      detectForVideo: vi.fn().mockReturnValue(fakePoseResult()),
-      close: vi.fn(),
-    } as unknown as PoseLandmarker)
-    vi.mocked(FaceLandmarker.createFromOptions).mockResolvedValue({
-      detectForVideo: vi.fn().mockReturnValue(fakeFaceResult()),
-      close: vi.fn(),
-    } as unknown as FaceLandmarker)
-  }
-
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.clearAllMocks()
@@ -66,7 +38,7 @@ describe('hologram off stops sending pose frames at the source', () => {
 
   it('never sends while off, sends once tracking starts, and stops again when turned off', async () => {
     stubAnimationFrame()
-    stubLandmarkers()
+    stubDetectorWorkers()
     const videoRef = { current: fakeVideo() }
     const channel = { readyState: 'open', send: vi.fn() } as unknown as RTCDataChannel
 
@@ -81,6 +53,7 @@ describe('hologram off stops sending pose frames at the source', () => {
 
     // Hologram starts off: tracking never starts, nothing is sent.
     expect(result.current.status).toBe('loading')
+    expect(FakeDetectorWorker.instances).toHaveLength(0)
     expect(channel.send).not.toHaveBeenCalled()
 
     // Turning it on starts tracking, which produces and sends a frame.
@@ -88,16 +61,18 @@ describe('hologram off stops sending pose frames at the source', () => {
     await waitFor(() => {
       expect(result.current.status).toBe('tracking')
     })
-    await waitFor(() => {
-      expect(channel.send).toHaveBeenCalledTimes(1)
-    })
+    emitDetections()
+    expect(channel.send).toHaveBeenCalledTimes(1)
 
-    // Turning it back off stops the tracking loop (landmarkers closed,
+    // Turning it back off stops the tracking loop (both workers terminated,
     // animation frame cancelled) and stops sending, even though the last
-    // frame object is still sitting in state.
+    // frame object is still sitting in state and a result that was already
+    // on its way from a worker still arrives.
     vi.mocked(channel.send).mockClear()
     rerender({ hologramOn: false })
+    emitDetections()
 
+    for (const worker of FakeDetectorWorker.instances) expect(worker.terminate).toHaveBeenCalled()
     expect(cancelAnimationFrame).toHaveBeenCalled()
     expect(channel.send).not.toHaveBeenCalled()
   })

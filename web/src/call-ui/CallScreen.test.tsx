@@ -1,18 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
 import {
   FakeRTCPeerConnection,
   latestPeerConnection,
 } from '../connection/testSupport/fakeRtcPeerConnection'
 import { FakeWebSocket, latestSocket } from '../connection/testSupport/fakeWebSocket'
+import { latestDetectorWorker, stubDetectorWorkers } from '../tracking/testSupport/fakeDetectorWorker'
 import { CallScreen } from './CallScreen'
-
-vi.mock('@mediapipe/tasks-vision', () => ({
-  FilesetResolver: { forVisionTasks: vi.fn() },
-  PoseLandmarker: { createFromOptions: vi.fn() },
-  FaceLandmarker: { createFromOptions: vi.fn() },
-}))
 
 // Avatar rendering needs a real WebGL context jsdom doesn't provide; this
 // screen's own tests are about call wiring and controls, not rendering.
@@ -67,18 +61,7 @@ beforeEach(() => {
     value: { getUserMedia: vi.fn().mockResolvedValue(fakeMediaStream()) },
     configurable: true,
   })
-  vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({
-    wasmLoaderPath: '/wasm/vision_wasm_internal.js',
-    wasmBinaryPath: '/wasm/vision_wasm_internal.wasm',
-  })
-  vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({
-    detectForVideo: vi.fn().mockReturnValue({ worldLandmarks: [[]] }),
-    close: vi.fn(),
-  } as unknown as PoseLandmarker)
-  vi.mocked(FaceLandmarker.createFromOptions).mockResolvedValue({
-    detectForVideo: vi.fn().mockReturnValue({ faceBlendshapes: [], facialTransformationMatrixes: [] }),
-    close: vi.fn(),
-  } as unknown as FaceLandmarker)
+  stubDetectorWorkers()
 })
 
 afterEach(() => {
@@ -137,23 +120,11 @@ describe('CallScreen', () => {
   })
 
   it('shows a tracking error so a frozen avatar is explained, not silent', async () => {
-    const detectForVideo = vi.fn().mockImplementation(() => {
-      throw new Error('GPU context lost')
-    })
-    vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({
-      detectForVideo,
-      close: vi.fn(),
-    } as unknown as PoseLandmarker)
     render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={vi.fn()} />)
     await connectCall()
 
-    const video = document.querySelector('video')
-    if (video) {
-      Object.defineProperty(video, 'readyState', { value: 2, configurable: true })
-      Object.defineProperty(video, 'currentTime', { value: 1, configurable: true })
-    }
     act(() => {
-      vi.mocked(requestAnimationFrame).mock.calls.at(-1)?.[0]?.(0)
+      latestDetectorWorker('pose').emit({ type: 'detect-failed', message: 'GPU context lost' })
     })
 
     expect(await screen.findByText('GPU context lost')).toBeInTheDocument()

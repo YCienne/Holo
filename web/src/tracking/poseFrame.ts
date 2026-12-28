@@ -33,21 +33,24 @@ function toJoint(landmark: Landmark): Joint {
   return { x: landmark.x, y: -landmark.y, z: landmark.z, visibility: landmark.visibility }
 }
 
-export function buildPoseFrame(
-  seq: number,
-  t: number,
-  poseResult: PoseLandmarkerResult,
-  faceResult: FaceLandmarkerResult,
-): PoseFrame {
+export type JointReadings = PoseFrame['joints']
+export type FaceReading = Pick<PoseFrame, 'head' | 'face'>
+
+// The two readers run inside the detector workers, so only the values a
+// PoseFrame needs are sent back, not MediaPipe's full result.
+export function readJoints(poseResult: PoseLandmarkerResult): JointReadings {
   const worldLandmarks = poseResult.worldLandmarks[0] ?? []
-  const joints: Partial<Record<JointName, Joint>> = {}
+  const joints: JointReadings = {}
   for (const [name, index] of Object.entries(POSE_JOINT_INDEXES) as [JointName, number][]) {
     const landmark = worldLandmarks.at(index)
     if (landmark) {
       joints[name] = toJoint(landmark)
     }
   }
+  return joints
+}
 
+export function readFace(faceResult: FaceLandmarkerResult): FaceReading {
   const face: Record<string, number> = {}
   const categories = faceResult.faceBlendshapes[0]?.categories ?? []
   for (const category of categories) {
@@ -56,6 +59,14 @@ export function buildPoseFrame(
 
   const matrix = faceResult.facialTransformationMatrixes.at(0)
   const head = matrix ? matrixToQuaternion(matrix.data) : DEFAULT_HEAD
+  return { head, face }
+}
 
+export function buildPoseFrame(
+  seq: number,
+  t: number,
+  joints: JointReadings,
+  { head, face }: FaceReading,
+): PoseFrame {
   return { seq, t, head, face, joints }
 }
