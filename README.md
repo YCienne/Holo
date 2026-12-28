@@ -56,6 +56,32 @@ ruff check .
 pytest
 ```
 
+## Deploying
+
+The server runs on Render and the web app on Vercel. Both can deploy from this GitHub repository.
+Each needs the other's address, so the server goes first.
+
+1. **Server.** In Render, create a new Blueprint from this repository and choose the branch to
+   deploy. It reads [`render.yaml`](render.yaml). When it asks for `CORS_ORIGINS`, enter
+   `http://localhost:5173` for now. Once it is live, `https://<server>.onrender.com/health` should
+   show `{"status":"ok"}`.
+2. **Web app.** In Vercel, import this repository. Set the root directory to `web`, and add the
+   environment variable `VITE_SIGNALLING_URL` with the server's address:
+   `https://<server>.onrender.com`, with no slash at the end. It is built into the app, so changing
+   it later needs a new deployment.
+3. **Branch.** Vercel deploys `main` unless told otherwise. To deploy another branch, change it in
+   Project Settings, Environments, Production, Branch Tracking, then deploy again.
+4. **Connect them.** In Render, set `CORS_ORIGINS` to the web app's address, such as
+   `https://<app>.vercel.app`, with no slash at the end. Without it the browser blocks the app from
+   creating rooms.
+
+Good to know:
+
+- Render's free servers sleep after 15 minutes without traffic and take about a minute to wake.
+  Rooms are kept in memory, so they are lost when the server sleeps or restarts.
+- There is no TURN relay yet, so two people on strict networks, such as some mobile data
+  connections, may not be able to connect.
+
 ## Repository layout
 
 | Path              | Contents                                                |
