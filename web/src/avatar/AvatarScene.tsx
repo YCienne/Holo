@@ -54,8 +54,8 @@ function Avatar({ vrm, poseFrame }: { vrm: VRM; poseFrame: PoseFrame | null }) {
     }
 
     if (poseFrame && now - lastFrameTimeRef.current < IDLE_TIMEOUT_MS) {
-      bodyDriver.update(vrm, poseFrame)
-      faceDriver.update(vrm, poseFrame)
+      bodyDriver.update(vrm, poseFrame, delta)
+      faceDriver.update(vrm, poseFrame, delta)
       idleElapsedRef.current = 0
     } else {
       // No new frames in a while: breathe gently instead of freezing.

@@ -2,15 +2,19 @@ import { MathUtils, Quaternion } from 'three'
 import type { VRM, VRMExpressionPresetName } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
 import { blendshapesToExpressions } from './faceExpressions'
+import { smoothingAlpha } from './smoothingRate'
 
-// How far the head and each expression ease toward their target every
-// frame (Retargeting rules: smoothing). Kept separate from
-// BODY_SMOOTHING_FACTOR (bodyDriver.ts) since there's no reason the two
-// need to move at the same rate.
-export const FACE_SMOOTHING_FACTOR = 0.3
+// How many times per second the head and each expression close the gap
+// to their target (Retargeting rules: smoothing). Kept separate from
+// BODY_SMOOTHING_RATE (bodyDriver.ts) since there's no reason the two
+// need to move at the same rate. A rate, not a fraction: smoothingAlpha
+// turns this into the actual slerp/lerp fraction for however much time
+// elapsed this render, so the perceived smoothing doesn't change with
+// the render rate.
+export const FACE_SMOOTHING_RATE = 20
 
 export interface FaceDriver {
-  update(vrm: VRM, frame: PoseFrame): void
+  update(vrm: VRM, frame: PoseFrame, delta: number): void
 }
 
 // Drives the parts of a VRM that don't need retargeting: the head bone
@@ -36,7 +40,8 @@ export function createFaceDriver(): FaceDriver {
     // correction below reads the head bone's parent's live world
     // rotation, which only reflects this frame's pose once bodyDriver
     // has set it.
-    update(vrm, frame) {
+    update(vrm, frame, delta) {
+      const alpha = smoothingAlpha(FACE_SMOOTHING_RATE, delta)
       const faceDetected = Object.keys(frame.face).length > 0
 
       const headNode = vrm.humanoid.getNormalizedBoneNode('head')
@@ -67,7 +72,7 @@ export function createFaceDriver(): FaceDriver {
             headTarget = headWorldRotation
           }
         }
-        headCurrent.slerp(headTarget, FACE_SMOOTHING_FACTOR)
+        headCurrent.slerp(headTarget, alpha)
         headNode.quaternion.copy(headCurrent)
       }
 
@@ -79,7 +84,7 @@ export function createFaceDriver(): FaceDriver {
         // -- no special case needed here.
         const expressionTargets = blendshapesToExpressions(frame.face)
         for (const [name, target] of Object.entries(expressionTargets) as [VRMExpressionPresetName, number][]) {
-          const smoothed = MathUtils.lerp(expressionCurrent[name] ?? 0, target, FACE_SMOOTHING_FACTOR)
+          const smoothed = MathUtils.lerp(expressionCurrent[name] ?? 0, target, alpha)
           expressionCurrent[name] = smoothed
           expressionManager.setValue(name, smoothed)
         }

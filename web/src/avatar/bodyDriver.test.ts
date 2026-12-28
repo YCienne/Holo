@@ -2,8 +2,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
 import type { VRM } from '@pixiv/three-vrm'
 import type { Joint, PoseFrame } from '../shared'
-import { BODY_SMOOTHING_FACTOR, createBodyDriver } from './bodyDriver'
+import { BODY_SMOOTHING_RATE, createBodyDriver } from './bodyDriver'
 import { computeAimRotation } from './retarget'
+import { smoothingAlpha } from './smoothingRate'
+
+// A fixed, arbitrary per-call delta. The driver computes its actual
+// slerp fraction from BODY_SMOOTHING_RATE and this delta (not a bare
+// per-frame factor), so tests use the same formula to compute what to
+// expect, rather than asserting a snapshot-y rate*time value directly.
+const TEST_DELTA = 1 / 60
+const ALPHA = smoothingAlpha(BODY_SMOOTHING_RATE, TEST_DELTA)
 
 function joint(x: number, y: number, z: number, visibility = 1): Joint {
   return { x, y, z, visibility }
@@ -53,7 +61,7 @@ describe('createBodyDriver', () => {
     const { vrm, boneNodes } = fakeVrm()
 
     // Left arm bends 90 degrees at the elbow (same fixture as retarget.test.ts).
-    driver.update(vrm, frame({ ...REST_JOINTS, leftWrist: joint(0.45, 1.05, 0) }))
+    driver.update(vrm, frame({ ...REST_JOINTS, leftWrist: joint(0.45, 1.05, 0) }), TEST_DELTA)
 
     const lowerArm = boneNodes.get('leftLowerArm')
     expect(lowerArm).toBeDefined()
@@ -61,7 +69,7 @@ describe('createBodyDriver', () => {
     const fullBendAngle = Math.PI / 2
 
     expect(angleAfterOneFrame).toBeGreaterThan(0)
-    expect(angleAfterOneFrame).toBeCloseTo(fullBendAngle * BODY_SMOOTHING_FACTOR, 2)
+    expect(angleAfterOneFrame).toBeCloseTo(fullBendAngle * ALPHA, 2)
     expect(angleAfterOneFrame).toBeLessThan(fullBendAngle)
   })
 
@@ -71,7 +79,7 @@ describe('createBodyDriver', () => {
     const bentFrame = frame({ ...REST_JOINTS, leftWrist: joint(0.45, 1.05, 0) })
 
     for (let i = 0; i < 30; i++) {
-      driver.update(vrm, bentFrame)
+      driver.update(vrm, bentFrame, TEST_DELTA)
     }
 
     const lowerArm = boneNodes.get('leftLowerArm')
@@ -106,9 +114,9 @@ describe('createBodyDriver', () => {
     // target is spineTarget's inverse (composed against spine's fresh,
     // not-yet-smoothed rotation -- correct for same-frame composition);
     // the arm then slerps 30% of the way to THAT.
-    driver.update(vrm, frame({ ...REST_JOINTS, ...shiftedArm }))
-    const spineAfterFrame1 = new Quaternion().slerp(spineTarget, BODY_SMOOTHING_FACTOR)
-    const armAfterFrame1 = new Quaternion().slerp(spineTarget.clone().invert(), BODY_SMOOTHING_FACTOR)
+    driver.update(vrm, frame({ ...REST_JOINTS, ...shiftedArm }), TEST_DELTA)
+    const spineAfterFrame1 = new Quaternion().slerp(spineTarget, ALPHA)
+    const armAfterFrame1 = new Quaternion().slerp(spineTarget.clone().invert(), ALPHA)
     expect(boneNodes.get('spine')?.quaternion.angleTo(spineAfterFrame1)).toBeCloseTo(0, 4)
     expect(boneNodes.get('leftUpperArm')?.quaternion.angleTo(armAfterFrame1)).toBeCloseTo(0, 4)
 
@@ -122,6 +130,7 @@ describe('createBodyDriver', () => {
         leftHip: joint(0.1, 0.9, 0, 0.1),
         rightHip: joint(-0.1, 0.9, 0, 0.1),
       }),
+      TEST_DELTA,
     )
 
     // Spine itself eases one more step toward rest this frame (it has no
@@ -129,8 +138,8 @@ describe('createBodyDriver', () => {
     // actual rendered rotation as of the end of THIS frame, not frame 1's
     // -- otherwise the arm would compose against a parent rotation one
     // easing step stale.
-    const spineAfterFrame2 = spineAfterFrame1.clone().slerp(new Quaternion(), BODY_SMOOTHING_FACTOR)
-    const expectedArmAfterFrame2 = armAfterFrame1.clone().slerp(spineAfterFrame2.clone().invert(), BODY_SMOOTHING_FACTOR)
+    const spineAfterFrame2 = spineAfterFrame1.clone().slerp(new Quaternion(), ALPHA)
+    const expectedArmAfterFrame2 = armAfterFrame1.clone().slerp(spineAfterFrame2.clone().invert(), ALPHA)
     const armAfterFrame2 = boneNodes.get('leftUpperArm')?.quaternion
 
     expect(armAfterFrame2?.angleTo(expectedArmAfterFrame2)).toBeCloseTo(0, 4)
@@ -143,7 +152,7 @@ describe('createBodyDriver', () => {
     // Bend the elbow fully, over many frames.
     const bentFrame = frame({ ...REST_JOINTS, leftWrist: joint(0.45, 1.05, 0) })
     for (let i = 0; i < 30; i++) {
-      driver.update(vrm, bentFrame)
+      driver.update(vrm, bentFrame, TEST_DELTA)
     }
     const lowerArm = boneNodes.get('leftLowerArm')
     const bentAngle = lowerArm?.quaternion.angleTo(new Quaternion()) ?? 0
@@ -151,19 +160,29 @@ describe('createBodyDriver', () => {
 
     // The wrist (and so the lower arm's own segment) drops below the
     // visibility threshold; the elbow and shoulder stay visible.
-    driver.update(vrm, frame({ ...REST_JOINTS, leftWrist: joint(0.45, 1.05, 0, 0.1) }))
+    driver.update(vrm, frame({ ...REST_JOINTS, leftWrist: joint(0.45, 1.05, 0, 0.1) }), TEST_DELTA)
 
     const angleAfterOneStep = lowerArm?.quaternion.angleTo(new Quaternion()) ?? 0
     expect(angleAfterOneStep).toBeLessThan(bentAngle) // moved back towards rest...
     expect(angleAfterOneStep).toBeGreaterThan(0) // ...gradually, not snapped instantly
   })
 
-  it('leaves a never-visible bone at rest', () => {
+  it('eases a never-visible bone to rest, rather than leaving it untouched', () => {
     const driver = createBodyDriver()
     const { vrm, boneNodes } = fakeVrm()
 
-    driver.update(vrm, frame({}))
+    // Seed the bone with a non-identity rotation first: a lazily-created
+    // mock node would otherwise start at identity anyway, making "ends
+    // up at rest" true whether or not the driver ever actually touches
+    // a bone with no target this frame.
+    boneNodes.set('leftUpperArm', { quaternion: new Quaternion().setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2) })
 
-    expect(boneNodes.get('leftUpperArm')?.quaternion.angleTo(new Quaternion())).toBeCloseTo(0, 5)
+    for (let i = 0; i < 30; i++) {
+      driver.update(vrm, frame({}), TEST_DELTA)
+    }
+
+    const leftUpperArm = boneNodes.get('leftUpperArm')
+    expect(leftUpperArm).toBeDefined()
+    expect(leftUpperArm?.quaternion.angleTo(new Quaternion())).toBeCloseTo(0, 2)
   })
 })
