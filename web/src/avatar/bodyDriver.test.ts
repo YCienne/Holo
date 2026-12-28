@@ -167,12 +167,22 @@ describe('createBodyDriver', () => {
     expect(angleAfterOneStep).toBeGreaterThan(0) // ...gradually, not snapped instantly
   })
 
-  it('leaves a never-visible bone at rest', () => {
+  it('eases a never-visible bone to rest, rather than leaving it untouched', () => {
     const driver = createBodyDriver()
     const { vrm, boneNodes } = fakeVrm()
 
-    driver.update(vrm, frame({}), TEST_DELTA)
+    // Seed the bone with a non-identity rotation first: a lazily-created
+    // mock node would otherwise start at identity anyway, making "ends
+    // up at rest" true whether or not the driver ever actually touches
+    // a bone with no target this frame.
+    boneNodes.set('leftUpperArm', { quaternion: new Quaternion().setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2) })
 
-    expect(boneNodes.get('leftUpperArm')?.quaternion.angleTo(new Quaternion())).toBeCloseTo(0, 5)
+    for (let i = 0; i < 30; i++) {
+      driver.update(vrm, frame({}), TEST_DELTA)
+    }
+
+    const leftUpperArm = boneNodes.get('leftUpperArm')
+    expect(leftUpperArm).toBeDefined()
+    expect(leftUpperArm?.quaternion.angleTo(new Quaternion())).toBeCloseTo(0, 2)
   })
 })
