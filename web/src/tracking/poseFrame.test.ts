@@ -20,8 +20,6 @@ function fakeFaceResult(
   } as unknown as FaceLandmarkerResult
 }
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-
 describe('buildPoseFrame', () => {
   it('carries seq and t through unchanged', () => {
     const frame = buildPoseFrame(42, 1234.5, fakePoseResult([]), fakeFaceResult([]))
@@ -73,8 +71,17 @@ describe('buildPoseFrame', () => {
   })
 
   it('converts the facial transformation matrix into the head quaternion', () => {
-    const frame = buildPoseFrame(0, 0, fakePoseResult([]), fakeFaceResult([], IDENTITY))
-    expect(frame.head).toEqual([0, 0, 0, 1])
+    // Column-major rotation matrix for a 90-degree rotation about Y, which
+    // has a known, easily hand-verified quaternion -- unlike an identity
+    // matrix, whose identity-quaternion result a broken conversion could
+    // also produce by accident (e.g. always returning the default).
+    const ROTATE_Y_90 = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]
+    const frame = buildPoseFrame(0, 0, fakePoseResult([]), fakeFaceResult([], ROTATE_Y_90))
+    const [x, y, z, w] = frame.head
+    expect(x).toBeCloseTo(0, 5)
+    expect(y).toBeCloseTo(Math.SQRT1_2, 5)
+    expect(z).toBeCloseTo(0, 5)
+    expect(w).toBeCloseTo(Math.SQRT1_2, 5)
   })
 
   it('defaults head to the identity quaternion when no matrix is present', () => {
