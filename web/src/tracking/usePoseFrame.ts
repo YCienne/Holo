@@ -26,6 +26,20 @@ const FACE_MODEL_ASSET_PATH = `${import.meta.env.BASE_URL}models/face_landmarker
 // the console. This just throttles what we print, not the tracking itself.
 const LOG_INTERVAL_MS = 500
 
+// Off by default: printing the full PoseFrame -- joint positions, head
+// orientation, every face blendshape score -- would otherwise be readable
+// to anyone with console access (devtools, a browser extension, remote
+// debugging) for as long as the hologram is on. CLAUDE.md's "no movement
+// data or audio is ever stored" rule is about persistence, not logging,
+// but this sits uneasily next to it regardless. Opt in locally via .env
+// (VITE_DEBUG_TRACKING_LOG=true) when actually debugging tracking output.
+// Read fresh at each check (not hoisted into a module-level constant,
+// matching connection/signallingUrl.ts's own convention) so tests can
+// control it with vi.stubEnv without needing to reset/re-import the module.
+function debugTrackingLogEnabled(): boolean {
+  return import.meta.env.VITE_DEBUG_TRACKING_LOG === 'true'
+}
+
 // Neither the WASM runtime fetch nor a landmarker's model fetch has a
 // deadline of its own. On a slow network or a misconfigured static host,
 // either can stall forever, leaving status stuck on 'loading' with no
@@ -174,7 +188,7 @@ export function usePoseFrame(
           seqRef.current += 1
           setFrame(poseFrame)
 
-          if (now - lastLogTime > LOG_INTERVAL_MS) {
+          if (debugTrackingLogEnabled() && now - lastLogTime > LOG_INTERVAL_MS) {
             lastLogTime = now
             console.log('[tracking] pose frame', poseFrame)
           }

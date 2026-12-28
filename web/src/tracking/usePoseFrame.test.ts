@@ -66,7 +66,8 @@ describe('usePoseFrame', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    vi.clearAllMocks()
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
   })
 
   it('does nothing until enabled', () => {
@@ -78,6 +79,63 @@ describe('usePoseFrame', () => {
 
     expect(result.current.status).toBe('loading')
     expect(FilesetResolver.forVisionTasks).not.toHaveBeenCalled()
+  })
+
+  it('does not log tracking data to the console by default, even once logging would otherwise fire', async () => {
+    // Explicit, not relying on the var being unset in the ambient
+    // environment -- a developer's local .env could set it to 'true'
+    // and this test should still prove the default-off behavior.
+    vi.stubEnv('VITE_DEBUG_TRACKING_LOG', 'false')
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+    stubAnimationFrame()
+    stubLandmarkers()
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+    await waitFor(() => {
+      expect(result.current.status).toBe('tracking')
+    })
+
+    // The first frame runs at t=0, well inside the 500ms log-throttle
+    // window -- asserting right after it would prove nothing about the
+    // debug-flag guard, since the throttle alone already suppresses
+    // logging that early. Advance past the interval and process another
+    // frame before asserting.
+    now += 600
+    videoRef.current.currentTime = 1
+    act(() => {
+      rafCallback?.(0)
+    })
+
+    // Full joint positions, head orientation and every face blendshape
+    // score would otherwise be readable to anyone with console access
+    // for as long as the hologram is on.
+    expect(consoleLog).not.toHaveBeenCalled()
+  })
+
+  it('logs tracking data to the console when explicitly opted in', async () => {
+    vi.stubEnv('VITE_DEBUG_TRACKING_LOG', 'true')
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
+    stubAnimationFrame()
+    stubLandmarkers()
+    const videoRef = { current: fakeVideo() }
+
+    const { result } = renderHook(() => usePoseFrame(videoRef, true))
+    await waitFor(() => {
+      expect(result.current.status).toBe('tracking')
+    })
+
+    now += 600
+    videoRef.current.currentTime = 1
+    act(() => {
+      rafCallback?.(0)
+    })
+
+    expect(consoleLog).toHaveBeenCalledWith('[tracking] pose frame', expect.anything())
   })
 
   it('loads both landmarkers and starts tracking once enabled', async () => {
