@@ -20,6 +20,19 @@ The avatar was judged to follow smoothly, and voice was clear in both directions
 mobile data and the PC used that iPhone's hotspot, so both were on one local network: this does not
 show that a call works across two networks. End-to-end delay was not measured.
 
+## Call across two networks (29 December 2026)
+
+A call on the live site between an iPhone 12 and an iPhone 14 Pro Max, each on its own mobile data.
+These are the highest values seen on the on-screen counter, not averages, and count received frames.
+
+| Movement from     | Read on           | Highest received a second |
+| ----------------- | ----------------- | ------------------------- |
+| iPhone 12         | iPhone 14 Pro Max | 24                        |
+| iPhone 14 Pro Max | iPhone 12         | 28                        |
+
+Voice was clear in both directions and the avatars were judged to move smoothly. Delay was not
+measured, and it is not known whether the call was direct or went through the relay.
+
 ## Relayed call (29 December 2026)
 
 Two Chrome windows on the same PC, using the live site and ExpressTURN's free relay, with fake cameras
