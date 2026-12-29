@@ -55,10 +55,12 @@ function isPast(stats: ConnectionStats, limits: Limits): boolean {
 // Works out the weak network ladder's next state from one stats reading.
 export function advanceLadder(state: LadderState, stats: ConnectionStats | null): LadderState {
   // Knowing nothing is evidence of neither a good nor a bad network, so stay
-  // put. With only one of the two numbers, judge by that one: waiting for
+  // on this step, but it does break a run of readings in a row. With only one of the two numbers, judge by that one: waiting for
   // both could leave someone stuck on a low step if their browser never
   // reports the other.
-  if (stats === null || (stats.roundTripTimeMs === null && stats.voicePacketLoss === null)) return state
+  if (stats === null || (stats.roundTripTimeMs === null && stats.voicePacketLoss === null)) {
+    return { ...INITIAL_LADDER_STATE, level: state.level }
+  }
 
   const { level } = state
   const pastReducedLimit = isPast(stats, ENTER.reduced) ? state.pastReducedLimit + 1 : 0

@@ -17,6 +17,7 @@ export function useConnectionStats(peerConnection: PeerConnection | null): Conne
     const connection = peerConnection
 
     let stopped = false
+    let warned = false
     let timer: ReturnType<typeof setTimeout> | undefined
 
     // Each read schedules the next one only when it finishes, so slow reads
@@ -26,9 +27,12 @@ export function useConnectionStats(peerConnection: PeerConnection | null): Conne
       let latest: ConnectionStats | null = null
       try {
         latest = await connection.readStats()
-      } catch {
+      } catch (error) {
         // A failed read means "unknown" for this second; the call itself is
-        // unaffected, so carry on and try again.
+        // unaffected, so carry on and try again. Logged once, not every
+        // second, as the weak network steps can't work without these.
+        if (!warned) console.warn('[connection] could not read connection stats', error)
+        warned = true
       }
       // `stopped` can change while the read is in progress.
       if (stopped) return

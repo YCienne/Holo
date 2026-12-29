@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import type { QualityLevel } from '../shared'
-import { FakeDataChannel } from './testSupport/fakeDataChannel'
+import { FakeRTCDataChannel } from './testSupport/fakeRtcPeerConnection'
 import { useSendQuality } from './useSendQuality'
 
-function renderSender(channel: FakeDataChannel | null) {
+function renderSender(channel: FakeRTCDataChannel | null) {
   return renderHook(
     ({ level }: { level: QualityLevel }) => {
       useSendQuality(channel as unknown as RTCDataChannel | null, level)
@@ -15,7 +15,8 @@ function renderSender(channel: FakeDataChannel | null) {
 
 describe('useSendQuality', () => {
   it('sends the level, and again only when it changes', () => {
-    const channel = new FakeDataChannel()
+    const channel = new FakeRTCDataChannel('control')
+    channel.readyState = 'open'
     const { rerender } = renderSender(channel)
     rerender({ level: 'normal' })
     rerender({ level: 'frozen' })
@@ -26,12 +27,18 @@ describe('useSendQuality', () => {
     ])
   })
 
-  it('sends nothing without an open channel', () => {
-    const channel = new FakeDataChannel()
-    channel.readyState = 'connecting'
-    renderSender(channel)
-
+  it('waits for the channel to open, then sends only the current level', () => {
+    const channel = new FakeRTCDataChannel('control')
+    const { rerender } = renderSender(channel)
+    rerender({ level: 'frozen' })
     expect(channel.sent).toEqual([])
+
+    channel.simulateOpen()
+
+    expect(channel.sent).toEqual([JSON.stringify({ type: 'quality', level: 'frozen' })])
+  })
+
+  it('does nothing without a channel', () => {
     expect(() => renderSender(null)).not.toThrow()
   })
 })

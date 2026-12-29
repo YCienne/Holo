@@ -82,6 +82,14 @@ describe('advanceLadder', () => {
     }
   })
 
+  it('does not count readings on either side of an unknown one as in a row', () => {
+    const weak = repeat(at('normal'), VERY_WEAK, READINGS_TO_STEP_DOWN - 1)
+    expect(repeat(advanceLadder(weak, null), VERY_WEAK, READINGS_TO_STEP_DOWN - 1).level).toBe('normal')
+
+    const recovering = repeat(at('reduced'), GOOD, READINGS_TO_STEP_UP - 1)
+    expect(advanceLadder(advanceLadder(recovering, null), GOOD).level).toBe('reduced')
+  })
+
   it('judges by the one number it has', () => {
     expect(repeat(at('normal'), reading(null, 1300), READINGS_TO_STEP_DOWN).level).toBe('frozen')
     expect(repeat(at('reduced'), reading(null, 100), READINGS_TO_STEP_UP).level).toBe('normal')

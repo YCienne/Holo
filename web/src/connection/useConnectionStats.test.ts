@@ -68,13 +68,16 @@ describe('useConnectionStats', () => {
     expect(readStats).toHaveBeenCalledTimes(1)
   })
 
-  it('reports a failed read as unknown and keeps going', async () => {
+  it('reports a failed read as unknown, logs only the first failure, and keeps going', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { readStats, connection } = fakeConnection()
     const { result } = renderHook(() => useConnectionStats(connection))
     await advance(0)
 
-    readStats.mockRejectedValueOnce(new Error('no stats'))
-    await advance(STATS_INTERVAL_MS)
+    readStats.mockRejectedValueOnce(new Error('no stats')).mockRejectedValueOnce(new Error('no stats'))
+    await advance(STATS_INTERVAL_MS * 2)
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
     expect(result.current).toBeNull()
 
     await advance(STATS_INTERVAL_MS)
