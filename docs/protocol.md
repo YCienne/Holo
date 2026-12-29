@@ -136,8 +136,10 @@ Frozen.
 - `t` is the sender's capture time in milliseconds: `performance.now()` when it started processing
   this frame, just before running the detectors -- a close approximation, not the exact camera-capture
   instant. The two computers' clocks are not synchronised either, so `t` alone does not give the
-  one-way delay. Nothing currently reads `t` for timing; the receiver orders and drops frames by
-  `seq`. If `t` is ever used to measure delay, use a more precise capture-time source.
+  one-way delay. The receiver orders and drops frames by `seq`, and uses the differences between
+  `t` values to play movement back evenly, slightly behind live (`web/src/sync/createFramePlayback.ts`).
+  `t` must therefore rise from one frame to the next. If `t` is ever used to measure delay, use a
+  more precise capture-time source.
 - `joints` holds MediaPipe **world** landmarks: metres, origin at the hips, already converted
   to the avatar's axes: Y points up, and Z points forward, towards the sender's camera
   (`tracking` negates MediaPipe's Y and Z, which point down and away from the camera, before a

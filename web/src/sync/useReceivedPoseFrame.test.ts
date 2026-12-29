@@ -31,7 +31,7 @@ describe('useReceivedPoseFrame', () => {
   it('returns null when there is no channel', () => {
     const { result } = renderHook(() => useReceivedPoseFrame(null))
     expect(result.current.frame).toBeNull()
-    expect(result.current.frameRef.current).toBeNull()
+    expect(result.current.getPoseFrame()).toBeNull()
   })
 
   it('exposes the latest valid frame received on the channel', () => {
@@ -43,7 +43,7 @@ describe('useReceivedPoseFrame', () => {
     })
 
     expect(result.current.frame).toEqual(frame(1))
-    expect(result.current.frameRef.current).toEqual(frame(1))
+    expect(result.current.getPoseFrame()).toEqual(frame(1))
   })
 
   it('drops a frame older than the last one applied', () => {
@@ -58,7 +58,7 @@ describe('useReceivedPoseFrame', () => {
     })
 
     expect(result.current.frame).toEqual(frame(5))
-    expect(result.current.frameRef.current).toEqual(frame(5))
+    expect(result.current.getPoseFrame()).toEqual(frame(5))
   })
 
   it('resets to null when given a new channel', () => {
@@ -72,12 +72,12 @@ describe('useReceivedPoseFrame', () => {
       channelA.dispatch(packPoseFrame(frame(5)))
     })
     expect(result.current.frame).toEqual(frame(5))
-    expect(result.current.frameRef.current).toEqual(frame(5))
+    expect(result.current.getPoseFrame()).toEqual(frame(5))
 
     const channelB = new FakeDataChannel()
     rerender({ channel: channelB as unknown as RTCDataChannel })
 
     expect(result.current.frame).toBeNull()
-    expect(result.current.frameRef.current).toBeNull()
+    expect(result.current.getPoseFrame()).toBeNull()
   })
 })
