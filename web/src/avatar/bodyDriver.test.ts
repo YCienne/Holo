@@ -31,7 +31,7 @@ const REST_JOINTS: Record<string, Joint> = {
   rightKnee: joint(-0.1, 0.5, 0),
   leftAnkle: joint(0.1, 0.08, 0),
   rightAnkle: joint(-0.1, 0.08, 0),
-  nose: joint(0, 1.45, 0),
+  nose: joint(0, 1.45, 0.1),
 }
 
 function frame(joints: Record<string, Joint>): PoseFrame {

@@ -10,7 +10,12 @@ const REST: Record<string, [number, number, number]> = {
   leftLowerArm: [0.45, 1.3, 0],
   rightUpperArm: [-0.15, 1.3, 0],
   rightLowerArm: [-0.45, 1.3, 0],
-  head: [0, 1.45, 0],
+  // Not a bone: the front of the rig's head box, level with the head joint.
+  // The neck is aimed at the tracked nose, which sits in front of the neck
+  // even when someone is upright, so its rest direction must include that
+  // forward offset. Aiming from the head joint instead would make the
+  // avatar lean forward all the time.
+  nose: [0, 1.45, 0.1],
   leftUpperLeg: [0.1, 0.9, 0],
   leftLowerLeg: [0.1, 0.5, 0],
   rightUpperLeg: [-0.1, 0.9, 0],
@@ -122,7 +127,7 @@ export function computeBodyPose(
 
   const restHipCenter = toVector3(REST.hips)
   const restShoulderCenter = midpoint(toVector3(REST.leftUpperArm), toVector3(REST.rightUpperArm))
-  const restHead = toVector3(REST.head)
+  const restNose = toVector3(REST.nose)
 
   // Parents must come before their children in this list.
   const segments: Segment[] = [
@@ -138,7 +143,7 @@ export function computeBodyPose(
       bone: 'neck',
       parent: 'spine',
       restFrom: restShoulderCenter,
-      restTo: restHead,
+      restTo: restNose,
       observedFrom: shoulderCenter,
       observedTo: nose,
     },
