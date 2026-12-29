@@ -9,8 +9,8 @@ Camera video never leaves your device, and no movement data or audio is stored.
 
 ## Status
 
-Holo is in early development. Phase 2's tasks (a two-browser call, signalling server included) are
-built and automated-tested; its gate is awaiting review. Phases, gates and tasks are in
+Holo is in early development. Phases 0 to 2 are done and approved, up to a full call between two
+browsers. Phase 3 (weak networks and launch) is in progress. Phases, gates and tasks are in
 [`ROADMAP.md`](ROADMAP.md).
 
 ## How it works
