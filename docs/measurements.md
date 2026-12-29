@@ -28,8 +28,9 @@ networks.
 
 - The call connected with both sides on the relay. Voice played and movement arrived in both
   directions, and hanging up worked.
-- Once settled, a round trip between the two windows took about 340 to 400 ms, so roughly 170 to
-  200 ms each way for the network alone. That leaves little or no room in the 200 ms target.
+- Once settled, a round trip between the two windows took about 340 to 400 ms (WebRTC's own
+  connection checks). One-way delay was not measured. If both directions take about the same time,
+  the network alone uses most or all of the 200 ms target.
 - Most of that is the distance to the relay: one round trip from the PC to it took about 150 to
   200 ms. Cloudflare's STUN server answered the same PC in 45 ms, so a closer relay should be faster.
 
