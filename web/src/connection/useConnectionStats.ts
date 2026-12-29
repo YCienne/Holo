@@ -5,10 +5,12 @@ import type { ConnectionStats } from './readConnectionStats'
 export const STATS_INTERVAL_MS = 1000
 
 // Reads the connection's stats every second while there is a connection to
-// read. Pass null when there isn't one: reading stops and the last values
-// are cleared, so an old reading can't be mistaken for a current one.
+// read. Pass null when there isn't one: reading stops and the result is
+// null, so an old reading can't be mistaken for a current one.
 export function useConnectionStats(peerConnection: PeerConnection | null): ConnectionStats | null {
-  const [stats, setStats] = useState<ConnectionStats | null>(null)
+  // Kept together with the connection it came from, so a reading from a
+  // previous connection is never returned, not even for one render.
+  const [reading, setReading] = useState<{ connection: PeerConnection; stats: ConnectionStats | null } | null>(null)
 
   useEffect(() => {
     if (!peerConnection) return
@@ -30,7 +32,7 @@ export function useConnectionStats(peerConnection: PeerConnection | null): Conne
       }
       // `stopped` can change while the read is in progress.
       if (stopped) return
-      setStats(latest)
+      setReading({ connection, stats: latest })
       timer = setTimeout(() => void read(), STATS_INTERVAL_MS)
     }
 
@@ -39,9 +41,8 @@ export function useConnectionStats(peerConnection: PeerConnection | null): Conne
     return () => {
       stopped = true
       clearTimeout(timer)
-      setStats(null)
     }
   }, [peerConnection])
 
-  return stats
+  return reading !== null && reading.connection === peerConnection ? reading.stats : null
 }

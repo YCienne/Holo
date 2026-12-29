@@ -48,6 +48,7 @@ describe('useConnectionStats', () => {
     await advance(0)
 
     rerender({ current: null })
+    expect(result.current).toBeNull() // at once, not a render later
     await advance(STATS_INTERVAL_MS * 5)
 
     expect(result.current).toBeNull()

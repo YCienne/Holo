@@ -36,7 +36,9 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
   const [remoteAudio, setRemoteAudio] = useState<MediaStream | null>(null)
 
   // The peer connection itself lives inside the effect below; this copy only
-  // exists so its stats can be read once the call is up.
+  // exists so its stats can be read, and is set only while it is connected.
+  // `status` alone isn't enough: it stays 'connected' through a brief drop
+  // (WebRTC's 'disconnected'), when the last readings no longer hold.
   const [activeConnection, setActiveConnection] = useState<PeerConnection | null>(null)
   const stats = useConnectionStats(status === 'connected' ? activeConnection : null)
 
@@ -98,6 +100,7 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
           signalling?.sendIceCandidate(candidate.toJSON())
         },
         onConnectionStateChange: (state) => {
+          setActiveConnection(state === 'connected' ? peerConnection : null)
           if (state === 'connected') setStatus('connected')
           else if (state === 'failed') {
             setError('Connection failed')
@@ -110,7 +113,6 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
         onRemoteAudio: setRemoteAudio,
       })
       peerConnection.addAudioTrack(audioStream)
-      setActiveConnection(peerConnection)
 
       signalling = connectSignalling(getSignallingWebSocketUrl(roomCode), {
         onOpen: () => {
