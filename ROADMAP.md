@@ -63,7 +63,7 @@ Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff 
 - [ ] 2. Weak network ladder: Normal, Reduced (15 updates a second, drop fingers and legs first, keep head, face and shoulders), Frozen (idle loop, voice continues, "Weak connection" label), with hysteresis so it doesn't flicker.
 - [ ] 3. `sync`: interpolate between frames on the receiver so Reduced still looks smooth.
 - [ ] 4. Reconnecting: show "Reconnecting", retry for about 30 seconds, then end the call with a reason.
-- [ ] 5. TURN relay: support TURN servers and short-lived credentials in `/ice-config`.
+- [x] 5. TURN relay: support TURN servers and short-lived credentials in `/ice-config`.
 - [ ] 6. Measure delay end to end and record it in `docs/measurements.md`.
 - [ ] 7. Deploy the frontend and the server to Render; document the steps in `README.md`.
  
