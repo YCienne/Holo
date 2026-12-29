@@ -59,7 +59,7 @@ Gate: Under 200 ms delay; survives a bad network
 Approved: no
 Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff check . && pytest`
  
-- [ ] 1. `connection`: read packet loss and round-trip time from WebRTC stats every second.
+- [x] 1. `connection`: read packet loss and round-trip time from WebRTC stats every second.
 - [ ] 2. Weak network ladder: Normal, Reduced (15 updates a second, drop fingers and legs first, keep head, face and shoulders), Frozen (idle loop, voice continues, "Weak connection" label), with hysteresis so it doesn't flicker.
 - [ ] 3. `sync`: interpolate between frames on the receiver so Reduced still looks smooth.
 - [ ] 4. Reconnecting: show "Reconnecting", retry for about 30 seconds, then end the call with a reason.
