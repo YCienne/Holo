@@ -134,6 +134,66 @@ describe('useCall', () => {
     })
   })
 
+  it('reads connection stats once connected, and clears them when the other person leaves', async () => {
+    const localStream = fakeAudioStream()
+    const { result } = renderHook(() => useCall('ABC123', localStream))
+    await waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(1)
+    })
+
+    const pc = latestPeerConnection()
+    pc.stats = [
+      { id: 'P', type: 'candidate-pair', state: 'succeeded', nominated: true, currentRoundTripTime: 0.05 },
+      { id: 'R', type: 'remote-inbound-rtp', kind: 'audio', fractionLost: 0.02 },
+    ]
+    expect(result.current.stats).toBeNull()
+
+    act(() => {
+      pc.connectionState = 'connected'
+      pc.onconnectionstatechange?.()
+    })
+    await waitFor(() => {
+      expect(result.current.stats).toEqual({ roundTripTimeMs: 50, voicePacketLoss: 0.02 })
+    })
+
+    act(() => {
+      latestSocket().receive(JSON.stringify({ type: 'peer-left' }))
+    })
+    await waitFor(() => {
+      expect(result.current.stats).toBeNull()
+    })
+  })
+
+  it('has no stats while the connection has dropped, and reads them again once it is back', async () => {
+    const localStream = fakeAudioStream()
+    const { result } = renderHook(() => useCall('ABC123', localStream))
+    await waitFor(() => {
+      expect(FakeRTCPeerConnection.instances).toHaveLength(1)
+    })
+    const pc = latestPeerConnection()
+    pc.stats = [{ id: 'R', type: 'remote-inbound-rtp', kind: 'audio', fractionLost: 0.02 }]
+
+    function changeState(state: RTCPeerConnectionState): void {
+      act(() => {
+        pc.connectionState = state
+        pc.onconnectionstatechange?.()
+      })
+    }
+
+    changeState('connected')
+    await waitFor(() => {
+      expect(result.current.stats?.voicePacketLoss).toBe(0.02)
+    })
+
+    changeState('disconnected')
+    expect(result.current.stats).toBeNull()
+
+    changeState('connected')
+    await waitFor(() => {
+      expect(result.current.stats?.voicePacketLoss).toBe(0.02)
+    })
+  })
+
   it('reports room-full when the server refuses a third person', async () => {
     const localStream = fakeAudioStream()
     const { result } = renderHook(() => useCall('ABC123', localStream))

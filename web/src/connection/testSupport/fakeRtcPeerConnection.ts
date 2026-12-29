@@ -62,6 +62,7 @@ export class FakeRTCPeerConnection {
   remoteDescription: RTCSessionDescriptionInit | null = null
   connectionState: RTCPeerConnectionState = 'new'
   addedTracks: MediaStreamTrack[] = []
+  stats: Record<string, unknown>[] = []
   createdDataChannels: FakeRTCDataChannel[] = []
   onicecandidate: ((event: { candidate: RTCIceCandidate | null }) => void) | null = null
   onconnectionstatechange: (() => void) | null = null
@@ -93,6 +94,10 @@ export class FakeRTCPeerConnection {
 
   addIceCandidate(): Promise<void> {
     return Promise.resolve()
+  }
+
+  getStats(): Promise<RTCStatsReport> {
+    return Promise.resolve(new Map(this.stats.map((entry) => [entry.id, entry])) as unknown as RTCStatsReport)
   }
 
   addTrack(track: MediaStreamTrack): void {
