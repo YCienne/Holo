@@ -11,7 +11,7 @@ This file holds every phase, its gate and its tasks. Keep the format below, so p
  
 ## Phase 0: Design and setup
 Gate: Design agreed, guideline written, repo ready
-Approved: no
+Approved: yes
 Check: `git status`
  
 - [x] 1. Write the design doc.
