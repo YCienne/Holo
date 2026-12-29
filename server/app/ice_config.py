@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 # A public STUN server, safe to default to since it carries no secret.
 DEFAULT_STUN_URL = "stun:stun.l.google.com:19302"
 
-TURN_URL_PATTERN = re.compile(r"turns?:[\w.-]+(:\d+)?(\?transport=(udp|tcp))?")
+TURN_URL_PATTERN = re.compile(r"turns?:[\w.-]+(:(?P<port>\d+))?(\?transport=(udp|tcp))?")
 
 # Long enough to outlast a call, because a relayed call needs its credentials
 # to stay valid; short enough that copied credentials soon stop working.
@@ -38,14 +38,19 @@ def _split_list(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def _is_turn_url(url: str) -> bool:
+    match = TURN_URL_PATTERN.fullmatch(url)
+    return match is not None and int(match["port"] or 3478) <= 65535
+
+
 def _create_temporary_credentials(secret: str) -> tuple[str, str]:
     """Creates a username and password that expire, from a shared secret.
 
     This is the scheme coturn calls `use-auth-secret`: the username is the
-    expiry time and the password is its signature. The relay knows the same
+    expiry time and a name, and the password is its signature. The relay knows the same
     secret, so it can check both without us having to contact it.
     """
-    username = str(int(time.time()) + TURN_CREDENTIAL_TTL_SECONDS)
+    username = f"{int(time.time()) + TURN_CREDENTIAL_TTL_SECONDS}:holo"
     signature = hmac.new(secret.encode(), username.encode(), hashlib.sha1).digest()
     return username, base64.b64encode(signature).decode()
 
@@ -59,7 +64,7 @@ def _get_turn_servers() -> list[IceServer]:
     configured_urls = _split_list(os.environ.get("TURN_URLS", ""))
     # One malformed address makes RTCPeerConnection throw, which would stop
     # every call, including those that don't need the relay.
-    urls = [url for url in configured_urls if TURN_URL_PATTERN.fullmatch(url)]
+    urls = [url for url in configured_urls if _is_turn_url(url)]
     if len(urls) < len(configured_urls):
         logger.warning("Ignoring TURN_URLS entries that are not like turn:host:port")
     if not urls:

@@ -74,8 +74,8 @@ def test_ice_config_creates_temporary_credentials_from_a_shared_secret(
     # The credential was worked out separately with OpenSSL's HMAC-SHA1.
     assert response.json()["iceServers"][1] == {
         "urls": TURN_URLS,
-        "username": "1700014400",
-        "credential": "HIv0WGltS4RolDHO398H747MqZw=",
+        "username": "1700014400:holo",
+        "credential": "FvNSpfDIOIt+8HeR40Ag18ZOxOI=",
     }
     assert "test-secret" not in response.text
 
@@ -88,8 +88,9 @@ def test_ice_config_creates_temporary_credentials_from_a_shared_secret(
         {"TURN_URLS": TURN_URLS[0], "TURN_USERNAME": "test-user"},
         {"TURN_URLS": "turn.example.com:3478", "TURN_SECRET": "test-secret"},
         {"TURN_URLS": "turn://turn.example.com:3478", "TURN_SECRET": "test-secret"},
+        {"TURN_URLS": "turn:turn.example.com:70000", "TURN_SECRET": "test-secret"},
     ],
-    ids=["no-urls", "no-login", "no-password", "no-turn-prefix", "slashes"],
+    ids=["no-urls", "no-login", "no-password", "no-turn-prefix", "slashes", "bad-port"],
 )
 def test_ice_config_uses_stun_only_when_turn_settings_are_unusable(
     monkeypatch: pytest.MonkeyPatch, settings: dict[str, str]
