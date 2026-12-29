@@ -139,6 +139,24 @@ describe('CallScreen', () => {
     play.mockRestore()
   })
 
+  it('shows "Weak connection" only while the other side is frozen', async () => {
+    render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={vi.fn()} />)
+    await connectCall()
+
+    function receiveQuality(level: string): void {
+      act(() => {
+        findControlChannel().simulateMessage(JSON.stringify({ type: 'quality', level }))
+      })
+    }
+
+    receiveQuality('reduced')
+    expect(screen.queryByText('Weak connection')).toBeNull()
+    receiveQuality('frozen')
+    expect(screen.getByText('Weak connection')).toBeInTheDocument()
+    receiveQuality('reduced')
+    expect(screen.queryByText('Weak connection')).toBeNull()
+  })
+
   it('sends bye and ends the call when hanging up', async () => {
     const onEnded = vi.fn()
     render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={onEnded} />)

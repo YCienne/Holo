@@ -3,9 +3,12 @@ import { AvatarScene } from '../avatar'
 import {
   sendBye,
   useCall,
+  useNetworkLadder,
   useReceivedBye,
   useReceivedHologramState,
+  useReceivedQuality,
   useSendHologramState,
+  useSendQuality,
 } from '../connection'
 import { useCamera, useMicrophone } from '../media'
 import { useReceivedPoseFrame, useSendPoseFrame } from '../sync'
@@ -19,6 +22,7 @@ import { RemoteAudio } from './RemoteAudio'
 import { SelfPreview } from './SelfPreview'
 import { useFrameRate } from './useFrameRate'
 import { WaitingScreen } from './WaitingScreen'
+import { WeakConnectionLabel } from './WeakConnectionLabel'
 
 export interface CallScreenProps {
   code: string
@@ -43,12 +47,15 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
   const controlChannel = call.channels?.control ?? null
 
   const tracking = usePoseFrame(videoRef, hologramOn && camera.status === 'ready')
-  useSendPoseFrame(movementChannel, tracking.frame, hologramOn)
+  const quality = useNetworkLadder(call.stats, call.channels)
+  useSendPoseFrame(movementChannel, tracking.frame, hologramOn, quality)
   const { frame: receivedFrame, frameRef: receivedFrameRef } = useReceivedPoseFrame(movementChannel)
   const fps = useFrameRate(receivedFrame?.seq ?? null)
 
   useSendHologramState(controlChannel, hologramOn)
   const peerHologramOn = useReceivedHologramState(controlChannel) === 'on'
+  useSendQuality(controlChannel, quality)
+  const peerQuality = useReceivedQuality(controlChannel)
   const peerHungUp = useReceivedBye(controlChannel)
 
   useEffect(() => {
@@ -109,6 +116,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
       <AvatarScene poseFrameRef={receivedFrameRef} />
       <RemoteAudio stream={call.remoteAudio} />
       <HologramPausedLabel show={!peerHologramOn} />
+      <WeakConnectionLabel show={peerQuality === 'frozen'} />
       <FrameRateCounter fps={fps} />
       <SelfPreview videoRef={videoRef} stream={camera.stream} />
       <div className="call-screen__controls">
