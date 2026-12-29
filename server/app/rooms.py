@@ -1,8 +1,11 @@
+import logging
 import secrets
 from dataclasses import dataclass, field
 
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
 
 # Characters that are easy to read aloud and type: no 0/O, 1/I/L, so a
 # shared room code is never ambiguous.
@@ -17,24 +20,44 @@ MAX_CONNECTIONS = 2
 class Room:
     code: str
     connections: list[WebSocket] = field(default_factory=list)
+    _client_ids: dict[WebSocket, str] = field(default_factory=dict)
 
     @property
     def is_full(self) -> bool:
         return len(self.connections) >= MAX_CONNECTIONS
 
-    def add(self, websocket: WebSocket) -> None:
+    def add(self, websocket: WebSocket, client_id: str | None = None) -> None:
         self.connections.append(websocket)
+        if client_id is not None:
+            self._client_ids[websocket] = client_id
 
-    def remove(self, websocket: WebSocket) -> None:
-        if websocket in self.connections:
-            self.connections.remove(websocket)
+    def remove(self, websocket: WebSocket) -> bool:
+        """Returns whether the connection was still in the room."""
+        self._client_ids.pop(websocket, None)
+        if websocket not in self.connections:
+            return False
+        self.connections.remove(websocket)
+        return True
+
+    def remove_by_client_id(self, client_id: str | None) -> WebSocket | None:
+        """Frees the place held by this client's earlier connection, if any."""
+        for websocket, known_id in self._client_ids.items():
+            if known_id == client_id:
+                self.remove(websocket)
+                return websocket
+        return None
 
     def others(self, websocket: WebSocket) -> list[WebSocket]:
         return [connection for connection in self.connections if connection is not websocket]
 
     async def broadcast_except(self, sender: WebSocket, message: dict[str, object]) -> None:
         for connection in self.others(sender):
-            await connection.send_json(message)
+            try:
+                await connection.send_json(message)
+            except (RuntimeError, WebSocketDisconnect):
+                # The other person dropped a moment ago and their own handler
+                # hasn't noticed yet. That must not end the sender's connection.
+                logger.info("Could not deliver a %s message: connection closed", message["type"])
 
 
 class RoomStore:

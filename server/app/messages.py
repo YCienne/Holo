@@ -2,7 +2,7 @@ import json
 import logging
 from typing import Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +14,12 @@ MAX_MESSAGE_SIZE = 16 * 1024
 
 class JoinMessage(BaseModel):
     type: Literal["join"]
+    # Random, made by the browser for one call, so that someone who lost their
+    # network can take back their own place in the room. Whoever knows it can
+    # take that place, so it must be too long to guess, and is never logged or
+    # sent to the other person. Optional: pages from before it existed don't
+    # send it.
+    client_id: str | None = Field(default=None, alias="clientId", min_length=16, max_length=64)
 
 
 class PeerJoinedMessage(BaseModel):

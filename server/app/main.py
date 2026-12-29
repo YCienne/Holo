@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 from dotenv import load_dotenv
@@ -34,6 +35,26 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+# asyncio only keeps weak references to tasks, so without this one could be
+# garbage-collected before it finishes.
+_closing_tasks: set[asyncio.Task[None]] = set()
+
+
+async def _close_quietly(websocket: WebSocket) -> None:
+    try:
+        await websocket.close()
+    except (RuntimeError, WebSocketDisconnect):
+        pass  # already closed
+
+
+def _close_in_background(websocket: WebSocket) -> None:
+    # Closing waits for the other end to answer, and a phone that lost its
+    # network never will. The person rejoining shouldn't have to wait for that.
+    task = asyncio.create_task(_close_quietly(websocket))
+    _closing_tasks.add(task)
+    task.add_done_callback(_closing_tasks.discard)
 
 
 async def _send_error(websocket: WebSocket, code: str, message: str) -> None:
@@ -90,17 +111,26 @@ async def websocket_endpoint(websocket: WebSocket, code: str) -> None:
         await websocket.close()
         return
 
+    # Someone rejoining after losing their network: the server can take a while
+    # to notice the old connection is dead, and until then it would fill the
+    # room and lock them out of their own call.
+    replaced = room.remove_by_client_id(join_message.client_id)
+    if replaced is not None:
+        _close_in_background(replaced)
+
     if room.is_full:
         await websocket.send_json(RoomFullMessage().model_dump())
         await websocket.close()
         return
 
-    room.add(websocket)
+    room.add(websocket, join_message.client_id)
     await room.broadcast_except(websocket, PeerJoinedMessage().model_dump())
 
     try:
         while True:
             raw = await websocket.receive_text()
+            if websocket not in room.connections:
+                break  # replaced by a newer connection from the same client
             message = parse_client_message(raw)
             if message is None:
                 await _send_error(websocket, "invalid-message", "Unknown or malformed message")
@@ -112,5 +142,7 @@ async def websocket_endpoint(websocket: WebSocket, code: str) -> None:
     except WebSocketDisconnect:
         pass
     finally:
-        room.remove(websocket)
-        await room.broadcast_except(websocket, PeerLeftMessage().model_dump())
+        # A replaced connection has already been removed, and its owner is still
+        # in the room, so there is nobody to announce as gone.
+        if room.remove(websocket):
+            await room.broadcast_except(websocket, PeerLeftMessage().model_dump())
