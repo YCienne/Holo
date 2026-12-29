@@ -17,11 +17,15 @@ export interface SignallingClient {
 // Connects to /ws/{code} and sends `join` as soon as the socket opens
 // (docs/protocol.md: joining is an explicit message, not implied by just
 // connecting).
-export function connectSignalling(url: string, handlers: SignallingClientHandlers): SignallingClient {
+export function connectSignalling(
+  url: string,
+  clientId: string,
+  handlers: SignallingClientHandlers,
+): SignallingClient {
   const socket = new WebSocket(url)
 
   socket.addEventListener('open', () => {
-    socket.send(JSON.stringify({ type: 'join' }))
+    socket.send(JSON.stringify({ type: 'join', clientId }))
     handlers.onOpen?.()
   })
 

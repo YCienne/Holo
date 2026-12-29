@@ -61,7 +61,7 @@ Messages are listed in [`protocol.md`](protocol.md).
 | Normal       | Full movement data                                                     |
 | Reduced      | 15 updates a second; fingers and legs dropped first; head, face and shoulders kept |
 | Frozen       | No frames; idle loop; voice continues; "Weak connection" label         |
-| Reconnecting | Retries for up to about 30 seconds                                     |
+| Reconnecting | "Reconnecting" label and idle loop; retries for up to about 30 seconds   |
 | Ended        | The call is over                                                       |
 
 Each side reads its own connection about once a second and picks its own step. These limits are
@@ -72,7 +72,11 @@ starting estimates, to be tuned on real weak networks (`web/src/connection/netwo
 | Reduced | 5% voice loss or a 600 ms round trip | 3% voice loss and 450 ms              |
 | Frozen  | 15% voice loss or a 1,200 ms round trip | 10% voice loss and 900 ms          |
 
-The avatar recovers one step at a time. Voice is never reduced. While
+When the connection itself drops, the browser gets 3 seconds to recover by itself. After that, each
+side joins the room again and a new connection is set up. If that hasn't worked 30 seconds after the
+drop, the call ends with "The connection was lost" (`web/src/connection/startCallSession.ts`).
+
+On the weak network steps, the avatar recovers one step at a time. Voice is never reduced. While
 Frozen, the other person sees "Weak connection" and you see "Your connection is weak".
 
 ## Technology

@@ -134,7 +134,7 @@ describe('useCall', () => {
     })
   })
 
-  it('reads connection stats once connected, and clears them when the other person leaves', async () => {
+  it('reads connection stats once connected, and clears them when the connection fails', async () => {
     const localStream = fakeAudioStream()
     const { result } = renderHook(() => useCall('ABC123', localStream))
     await waitFor(() => {
@@ -157,7 +157,8 @@ describe('useCall', () => {
     })
 
     act(() => {
-      latestSocket().receive(JSON.stringify({ type: 'peer-left' }))
+      pc.connectionState = 'failed'
+      pc.onconnectionstatechange?.()
     })
     await waitFor(() => {
       expect(result.current.stats).toBeNull()

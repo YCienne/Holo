@@ -64,7 +64,8 @@ never passes `clientId` on. It is optional, so pages from before it existed stil
 ### `peer-joined`
 
 Tells the person already in the room that the other one has arrived. Proposed: whoever receives
-this creates the offer, so the two sides never both offer at once.
+this creates the offer, so the two sides never both offer at once. Someone who joins again after a
+network drop triggers it too, and the offer then sets up a new connection to replace the lost one.
 
 ```json
 { "type": "peer-joined" }
@@ -72,7 +73,8 @@ this creates the offer, so the two sides never both offer at once.
 
 ### `peer-left`
 
-The other person disconnected from the signalling server.
+The other person disconnected from the signalling server. Once the call is connected this doesn't end
+it: voice and movement don't go through the server.
 
 ```json
 { "type": "peer-left" }
