@@ -5,8 +5,8 @@
 > [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi) could not be read at the time.
 >
 > - **Settled** (from `CLAUDE.md`): message names, which channel carries each one, and the rules.
-> - **Proposed** (needs approval): every field other than `type`, `seq`, `t` and the hologram
->   on/off state, and every item under [Open questions](#open-questions).
+> - **Proposed** (needs approval): every field other than `type`, `seq`, `t`, the hologram on/off
+>   state and the `quality` level, and every item under [Open questions](#open-questions).
 
 Every message is one JSON object with a `type` field. Receivers validate each message and drop
 (and log) anything unknown or malformed.
@@ -129,7 +129,8 @@ skipped and never resent. Carries `pose` only.
 
 ### `pose`
 
-About 30 a second normally, 15 when Reduced.
+About 30 a second normally. When Reduced, 15 a second and without the knees and ankles. None when
+Frozen.
 
 - `seq` increases by 1 per frame. The receiver drops any frame older than the last one it applied.
 - `t` is the sender's capture time in milliseconds: `performance.now()` when it started processing
@@ -185,7 +186,12 @@ The receiver then shows "Hologram paused" and plays the idle loop.
 
 ### `quality`
 
-The current step of the weak network ladder. Proposed levels: `normal`, `reduced`, `frozen`.
+The step of the weak network ladder the sender is now sending at: `normal`, `reduced` or `frozen`.
+It reports what the sender is doing; it does not ask the other side to change anything. Each side
+watches its own connection, so the two can be on different steps. Sent whenever the step changes. On
+`frozen`, the receiver shows "Weak connection" and the avatar plays the idle loop, while the
+sender sees "Your connection is weak".
+
 Reconnecting and Ended are left out because the channel may not work in those states.
 
 ```json
@@ -216,8 +222,8 @@ These need a decision before the code that depends on them is written.
    does not reset it just because sending is paused). A genuine reconnect creates a new peer
    connection and a new `sync` frame receiver (`web/src/sync/createFrameReceiver.ts`), which starts
    tracking "last applied `seq`" from scratch, so no special resync handshake is needed.
-4. **`quality` meaning:** does it report what the sender is now sending, or ask the other side to
-   send less?
+4. ~~**`quality` meaning:** does it report what the sender is now sending, or ask the other side to
+   send less?~~ **Settled:** it reports what the sender is now sending.
 5. ~~**Who offers:** is the `peer-joined` receiver the right choice?~~ **Settled:** yes. Whoever
    receives `peer-joined` creates the offer (`server/app/main.py`'s websocket endpoint only sends
    `peer-joined` to the peer already in the room, never to the one who just joined).

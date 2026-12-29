@@ -64,6 +64,17 @@ Messages are listed in [`protocol.md`](protocol.md).
 | Reconnecting | Retries for up to about 30 seconds                                     |
 | Ended        | The call is over                                                       |
 
+Each side reads its own connection about once a second and picks its own step. These limits are
+starting estimates, to be tuned on real weak networks (`web/src/connection/networkLadder.ts`):
+
+| Step    | Entered after 3 readings in a row of | Left after 10 readings in a row under |
+| ------- | ------------------------------------ | ------------------------------------- |
+| Reduced | 5% voice loss or a 600 ms round trip | 3% voice loss and 450 ms              |
+| Frozen  | 15% voice loss or a 1,200 ms round trip | 10% voice loss and 900 ms          |
+
+The avatar recovers one step at a time. Voice is never reduced. While
+Frozen, the other person sees "Weak connection" and you see "Your connection is weak".
+
 ## Technology
 
 React, TypeScript and Vite; MediaPipe Tasks Vision; Three.js through React Three Fiber with

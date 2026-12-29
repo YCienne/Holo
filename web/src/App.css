@@ -116,3 +116,22 @@
   background: rgb(0 0 0 / 60%);
   color: #fff;
 }
+
+.weak-connection-label {
+  position: absolute;
+  left: 16px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
+
+/* Stacked below .hologram-paused-label, as all three can show at once. */
+.weak-connection-label--theirs {
+  top: 56px;
+}
+
+.weak-connection-label--yours {
+  top: 96px;
+}

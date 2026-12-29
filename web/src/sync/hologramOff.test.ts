@@ -45,7 +45,7 @@ describe('hologram off stops sending pose frames at the source', () => {
     const { result, rerender } = renderHook(
       ({ hologramOn }: { hologramOn: boolean }) => {
         const tracking = usePoseFrame(videoRef, hologramOn)
-        useSendPoseFrame(channel, tracking.frame, hologramOn)
+        useSendPoseFrame(channel, tracking.frame, hologramOn, 'normal')
         return tracking
       },
       { initialProps: { hologramOn: false } },
