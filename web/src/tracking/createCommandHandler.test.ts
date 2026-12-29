@@ -62,7 +62,7 @@ describe('createCommandHandler', () => {
     expect(post).toHaveBeenLastCalledWith({
       type: 'detected',
       t: 12,
-      detection: { nose: { x: 1, y: -2, z: 3, visibility: 0.9 } },
+      detection: { nose: { x: 1, y: -2, z: -3, visibility: 0.9 } },
     })
     expect(image.close).toHaveBeenCalledTimes(1)
   })

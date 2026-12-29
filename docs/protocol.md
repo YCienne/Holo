@@ -138,8 +138,9 @@ About 30 a second normally, 15 when Reduced.
   one-way delay. Nothing currently reads `t` for timing; the receiver orders and drops frames by
   `seq`. If `t` is ever used to measure delay, use a more precise capture-time source.
 - `joints` holds MediaPipe **world** landmarks: metres, origin at the hips, already converted
-  to the avatar's Y-up convention (`tracking` negates MediaPipe's Y, which points down, before
-  a frame is ever sent -- the receiver never needs to know MediaPipe's own convention). A joint
+  to the avatar's axes: Y points up, and Z points forward, towards the sender's camera
+  (`tracking` negates MediaPipe's Y and Z, which point down and away from the camera, before a
+  frame is ever sent -- the receiver never needs to know MediaPipe's own convention). A joint
   with `visibility` below 0.5 is hidden on the receiver, not guessed.
 - `head` is the head rotation as a quaternion `[x, y, z, w]`.
 - `face` maps blendshape names to scores from 0 to 1. An empty `face` means the face landmarker
@@ -157,10 +158,10 @@ The example shows only some joints and blendshapes.
   "head": [0.02, -0.11, 0.0, 0.994],
   "face": { "jawOpen": 0.41, "eyeBlinkLeft": 0.03, "eyeBlinkRight": 0.04 },
   "joints": {
-    "leftShoulder": { "x": 0.17, "y": 0.45, "z": -0.08, "visibility": 0.99 },
-    "rightShoulder": { "x": -0.17, "y": 0.45, "z": -0.07, "visibility": 0.99 },
-    "leftElbow": { "x": 0.29, "y": 0.22, "z": -0.05, "visibility": 0.93 },
-    "leftWrist": { "x": 0.33, "y": 0.02, "z": -0.14, "visibility": 0.31 }
+    "leftShoulder": { "x": 0.17, "y": 0.45, "z": 0.08, "visibility": 0.99 },
+    "rightShoulder": { "x": -0.17, "y": 0.45, "z": 0.07, "visibility": 0.99 },
+    "leftElbow": { "x": 0.29, "y": 0.22, "z": 0.05, "visibility": 0.93 },
+    "leftWrist": { "x": 0.33, "y": 0.02, "z": 0.14, "visibility": 0.31 }
   }
 }
 ```

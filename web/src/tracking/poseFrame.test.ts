@@ -27,15 +27,15 @@ describe('reading and building a PoseFrame', () => {
     expect(frame.t).toBe(1234.5)
   })
 
-  it('maps named joints from their MediaPipe pose landmark indexes, flipping Y to the avatar\'s Y-up convention', () => {
+  it('maps named joints from their MediaPipe pose landmark indexes, flipping Y and Z to the avatar\'s axes', () => {
     const worldLandmarks: Landmark[] = []
     worldLandmarks[11] = landmark(0.1, 0.2, 0.3, 0.99)
     worldLandmarks[16] = landmark(-0.1, -0.2, -0.3, 0.4)
 
     const joints = readJoints(fakePoseResult(worldLandmarks))
 
-    expect(joints.leftShoulder).toEqual({ x: 0.1, y: -0.2, z: 0.3, visibility: 0.99 })
-    expect(joints.rightWrist).toEqual({ x: -0.1, y: 0.2, z: -0.3, visibility: 0.4 })
+    expect(joints.leftShoulder).toEqual({ x: 0.1, y: -0.2, z: -0.3, visibility: 0.99 })
+    expect(joints.rightWrist).toEqual({ x: -0.1, y: 0.2, z: 0.3, visibility: 0.4 })
     expect(joints.leftElbow).toBeUndefined()
   })
 
@@ -54,6 +54,18 @@ describe('reading and building a PoseFrame', () => {
     const leftHip = joints.leftHip
     if (!leftShoulder || !leftHip) throw new Error('expected both joints to be present')
     expect(leftShoulder.y).toBeGreaterThan(leftHip.y)
+  })
+
+  it('puts a wrist held out towards the camera in front of the shoulder', () => {
+    // MediaPipe's world Z gets smaller towards the camera.
+    const worldLandmarks: Landmark[] = []
+    worldLandmarks[11] = landmark(0.1, -0.4, 0, 0.99) // leftShoulder
+    worldLandmarks[15] = landmark(0.1, -0.4, -0.5, 0.99) // leftWrist, closer to the camera
+
+    const { leftShoulder, leftWrist } = readJoints(fakePoseResult(worldLandmarks))
+
+    if (!leftShoulder || !leftWrist) throw new Error('expected both joints to be present')
+    expect(leftWrist.z).toBeGreaterThan(leftShoulder.z)
   })
 
   it('maps blendshape categories to a name-to-score record', () => {
