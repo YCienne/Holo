@@ -37,7 +37,7 @@ Check: `cd web && npm run lint && npm run test -- --run`
  
 ## Phase 2: Two-browser call
 Gate: A full call works across two different networks
-Approved: no
+Approved: yes
 Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff check . && pytest`
  
 - [x] 1. Set up `server/` with FastAPI, Ruff and pytest, with a `/health` endpoint and a passing test.
