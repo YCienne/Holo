@@ -13,5 +13,6 @@ export type { DataChannels, PeerConnection, PeerConnectionHandlers } from './cre
 export { fetchIceConfig, parseIceConfig } from './fetchIceConfig'
 export type { IceConfig } from './fetchIceConfig'
 export { getSignallingHttpUrl, getSignallingWebSocketUrl } from './signallingUrl'
+export type { ConnectionStats } from './readConnectionStats'
 export { useCall } from './useCall'
 export type { CallState, CallStatus } from './useCall'

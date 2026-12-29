@@ -6,6 +6,8 @@ import { fetchIceConfig } from './fetchIceConfig'
 import { connectSignalling } from './signallingClient'
 import type { SignallingClient } from './signallingClient'
 import { getSignallingWebSocketUrl } from './signallingUrl'
+import type { ConnectionStats } from './readConnectionStats'
+import { useConnectionStats } from './useConnectionStats'
 
 export type CallStatus =
   | 'connecting'
@@ -20,6 +22,8 @@ export interface CallState {
   error: string | null
   channels: DataChannels | null
   remoteAudio: MediaStream | null
+  // Refreshed every second while connected; null the rest of the time.
+  stats: ConnectionStats | null
 }
 
 // Orchestrates the signalling client and the peer connection: who offers
@@ -30,6 +34,11 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
   const [error, setError] = useState<string | null>(null)
   const [channels, setChannels] = useState<DataChannels | null>(null)
   const [remoteAudio, setRemoteAudio] = useState<MediaStream | null>(null)
+
+  // The peer connection itself lives inside the effect below; this copy only
+  // exists so its stats can be read once the call is up.
+  const [activeConnection, setActiveConnection] = useState<PeerConnection | null>(null)
+  const stats = useConnectionStats(status === 'connected' ? activeConnection : null)
 
   // Mirrors `status` in a ref so the async message handler below can check
   // the latest value without re-subscribing every time it changes.
@@ -101,6 +110,7 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
         onRemoteAudio: setRemoteAudio,
       })
       peerConnection.addAudioTrack(audioStream)
+      setActiveConnection(peerConnection)
 
       signalling = connectSignalling(getSignallingWebSocketUrl(roomCode), {
         onOpen: () => {
@@ -125,8 +135,9 @@ export function useCall(code: string | null, localStream: MediaStream | null): C
       cancelled = true
       signalling?.close()
       peerConnection?.close()
+      setActiveConnection(null)
     }
   }, [code, localStream])
 
-  return { status, error, channels, remoteAudio }
+  return { status, error, channels, remoteAudio, stats }
 }

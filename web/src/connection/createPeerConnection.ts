@@ -1,3 +1,6 @@
+import { readConnectionStats } from './readConnectionStats'
+import type { ConnectionStats } from './readConnectionStats'
+
 export interface DataChannels {
   movement: RTCDataChannel
   control: RTCDataChannel
@@ -20,6 +23,7 @@ export interface PeerConnection {
   acceptAnswer(remoteSdp: string): Promise<void>
   addIceCandidate(candidate: RTCIceCandidateInit): Promise<void>
   addAudioTrack(stream: MediaStream): void
+  readStats(): Promise<ConnectionStats>
   close(): void
 }
 
@@ -88,6 +92,9 @@ export function createPeerConnection(
       for (const track of stream.getAudioTracks()) {
         pc.addTrack(track, stream)
       }
+    },
+    async readStats() {
+      return readConnectionStats(await pc.getStats())
     },
     close() {
       pc.close()
