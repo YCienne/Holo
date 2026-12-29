@@ -72,7 +72,8 @@ starting estimates, to be tuned on real weak networks (`web/src/connection/netwo
 | Reduced | 5% voice loss or a 600 ms round trip | 3% voice loss and 450 ms              |
 | Frozen  | 15% voice loss or a 1,200 ms round trip | 10% voice loss and 900 ms          |
 
-The avatar recovers one step at a time. Voice is never reduced.
+The avatar recovers one step at a time. Voice is never reduced. While
+Frozen, the other person sees "Weak connection" and you see "Your connection is weak".
 
 ## Technology
 

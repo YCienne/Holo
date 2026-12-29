@@ -116,7 +116,8 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
       <AvatarScene poseFrameRef={receivedFrameRef} />
       <RemoteAudio stream={call.remoteAudio} />
       <HologramPausedLabel show={!peerHologramOn} />
-      <WeakConnectionLabel show={peerQuality === 'frozen'} />
+      <WeakConnectionLabel whose="theirs" show={peerQuality === 'frozen'} />
+      <WeakConnectionLabel whose="yours" show={quality === 'frozen'} />
       <FrameRateCounter fps={fps} />
       <SelfPreview videoRef={videoRef} stream={camera.stream} />
       <div className="call-screen__controls">

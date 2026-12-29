@@ -189,7 +189,8 @@ The receiver then shows "Hologram paused" and plays the idle loop.
 The step of the weak network ladder the sender is now sending at: `normal`, `reduced` or `frozen`.
 It reports what the sender is doing; it does not ask the other side to change anything. Each side
 watches its own connection, so the two can be on different steps. Sent whenever the step changes. On
-`frozen`, the receiver shows "Weak connection" and the avatar plays the idle loop.
+`frozen`, the receiver shows "Weak connection" and the avatar plays the idle loop, while the
+sender sees "Your connection is weak".
 
 Reconnecting and Ended are left out because the channel may not work in those states.
 

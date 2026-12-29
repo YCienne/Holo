@@ -157,6 +157,22 @@ describe('CallScreen', () => {
     expect(screen.queryByText('Weak connection')).toBeNull()
   })
 
+  it('tells you, and the other side, when your own connection freezes your avatar', async () => {
+    render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={vi.fn()} />)
+    await connectCall()
+    act(() => {
+      findControlChannel().simulateOpen()
+    })
+    expect(screen.queryByText('Your connection is weak')).toBeNull()
+
+    latestPeerConnection().stats = [{ id: 'R', type: 'remote-inbound-rtp', kind: 'audio', fractionLost: 0.5 }]
+
+    // Real time: it takes three readings, a second apart.
+    expect(await screen.findByText('Your connection is weak', undefined, { timeout: 8000 })).toBeInTheDocument()
+    expect(screen.queryByText('Weak connection')).toBeNull()
+    expect(findControlChannel().sent).toContain(JSON.stringify({ type: 'quality', level: 'frozen' }))
+  }, 15_000)
+
   it('sends bye and ends the call when hanging up', async () => {
     const onEnded = vi.fn()
     render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={onEnded} />)
