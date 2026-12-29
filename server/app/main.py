@@ -49,9 +49,9 @@ async def health() -> dict[str, str]:
 # server as the text "null".
 @app.get("/ice-config", response_model_exclude_none=True)
 async def ice_config(response: Response) -> IceConfigResponse:
-    # The response can hold credentials that expire, so it must not be cached.
+    # The response can hold credentials, so it must not be cached.
     response.headers["Cache-Control"] = "no-store"
-    return await get_ice_config()
+    return get_ice_config()
 
 
 @app.post("/rooms", status_code=201)

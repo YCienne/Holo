@@ -79,18 +79,22 @@ Good to know:
 
 ### TURN relay
 
-Holo uses [Cloudflare Realtime TURN](https://developers.cloudflare.com/realtime/turn/) when a
-direct connection is not possible. Voice and movement stay encrypted, so the relay cannot read them.
+When a direct connection is not possible, a call can go through a TURN relay. Voice and movement stay
+encrypted, so the relay cannot read them. Any standard TURN service works; for private testing we use
+[ExpressTURN](https://www.expressturn.com/)'s free plan.
 
-1. In the Cloudflare dashboard, go to **Realtime > TURN Server** and create a TURN key. The secret
-   is only shown once.
-2. In Render, open `holo-signalling` > **Environment** and add `TURN_KEY_ID` (the key ID) and
-   `TURN_KEY_API_TOKEN` (the secret). For local use, put them in `server/.env`. Never commit them.
-3. After the server restarts, `/ice-config` should list `turn:` addresses. If it shows only
-   `stun:`, look for a "TURN credentials" warning in the server's logs.
+1. Create an account with the TURN service and find its server address, username and password.
+2. In Render, open `holo-signalling` > **Environment** and add the values below. For local use, put
+   them in `server/.env`. Never commit them.
+   - `TURN_URLS`: the addresses, starting with `turn:`, separated by commas. List UDP and TCP, for
+     example `turn:HOST:3478?transport=udp,turn:HOST:3478?transport=tcp`.
+   - `TURN_USERNAME` and `TURN_CREDENTIAL`: the username and password.
+3. After the server restarts, `/ice-config` should list the `turn:` addresses. If it shows only
+   `stun:`, look for a TURN warning in the server's logs.
 
-`/ice-config` is public and has no rate limit, so anyone could use the relay allowance. Add limits
-before a wider launch.
+**Before a wider launch:** `/ice-config` is public and has no rate limit, so anyone could copy a fixed
+login and use up the relay allowance. Use a service that supports a shared secret (`TURN_SECRET`,
+which creates logins that expire after 4 hours) and add rate limits.
 
 ## Repository layout
 

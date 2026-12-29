@@ -19,10 +19,13 @@ services:
       # The web app's address, with no slash at the end.
       - key: CORS_ORIGINS
         value: https://holo-call.onrender.com
-      # The TURN relay key. Secrets, so they are set in the Render dashboard.
-      - key: TURN_KEY_ID
+      # The TURN relay, set in the Render dashboard because it includes secrets.
+      # For logins that expire, add TURN_SECRET there instead (see README.md).
+      - key: TURN_URLS
         sync: false
-      - key: TURN_KEY_API_TOKEN
+      - key: TURN_USERNAME
+        sync: false
+      - key: TURN_CREDENTIAL
         sync: false
 
   - type: web
