@@ -27,7 +27,7 @@ const REST = {
   rightKnee: joint(-0.1, 0.5, 0),
   leftAnkle: joint(0.1, 0.08, 0),
   rightAnkle: joint(-0.1, 0.08, 0),
-  nose: joint(0, 1.45, 0),
+  nose: joint(0, 1.45, 0.1),
 }
 
 describe('computeAimRotation', () => {
@@ -66,6 +66,25 @@ describe('computeBodyPose', () => {
     for (const rotation of Object.values(pose)) {
       expect(rotation.angleTo(new Quaternion())).toBeCloseTo(0, 4)
     }
+  })
+
+  it('keeps the neck upright when the nose is in front of the shoulders, as it is on an upright person', () => {
+    // Life-size proportions rather than the rig's: the nose about 21cm
+    // above the shoulders and 14cm in front of them.
+    const frame = frameWithJoints({ ...REST, nose: joint(0, 1.51, 0.14) })
+    const pose = computeBodyPose(frame)
+
+    expect(pose.neck).toBeDefined()
+    expect(pose.neck?.angleTo(new Quaternion())).toBeLessThan(0.05)
+  })
+
+  it('tips the neck forward when the nose moves forward and down', () => {
+    const frame = frameWithJoints({ ...REST, nose: joint(0, 1.4, 0.15) })
+    const pose = computeBodyPose(frame)
+
+    const neckDirection = new Vector3(0, 1, 0).applyQuaternion(pose.neck ?? new Quaternion())
+    expect(neckDirection.z).toBeGreaterThan(0.1) // towards the viewer
+    expect(neckDirection.x).toBeCloseTo(0, 5)
   })
 
   it('omits a leg segment when its joints have low visibility, instead of guessing', () => {
