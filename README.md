@@ -9,8 +9,9 @@ Camera video never leaves your device, and no movement data or audio is stored.
 
 ## Status
 
-Holo is in early development: **phase 0 (design and setup)**. There is no runnable app or server
-yet. Phases, gates and tasks are in [`ROADMAP.md`](ROADMAP.md).
+Holo is in early development. Phase 2's tasks (a two-browser call, signalling server included) are
+built and automated-tested; its gate is awaiting review. Phases, gates and tasks are in
+[`ROADMAP.md`](ROADMAP.md).
 
 ## How it works
 
@@ -23,8 +24,8 @@ only: it puts two people in a room and passes the WebRTC setup messages between 
 
 ## Running it
 
-These commands will work once `web/` (phase 1) and `server/` (phase 2) are set up. Run each block
-from the repository root, in its own terminal.
+Run each block from the repository root, in its own terminal. The web app needs the signalling
+server running too (it calls it to create rooms and to signal a call).
 
 Web app:
 
@@ -48,11 +49,33 @@ uvicorn app.main:app --reload
 # from web/
 npm run lint
 npm run test
+npm run test:e2e   # two-browser call; starts both servers itself
 
 # from server/
 ruff check .
 pytest
 ```
+
+## Deploying
+
+Both halves run on Render: the signalling server as a web service and the web app as a static
+site. [`render.yaml`](render.yaml) describes them.
+
+1. In Render, create a new Blueprint from this repository and choose the branch to deploy. Later
+   pushes to that branch update both services.
+2. Check that `https://holo-signalling.onrender.com/health` shows `{"status":"ok"}`, then open
+   `https://holo-call.onrender.com`.
+
+If Render gives a service a different address, for example because the name is taken, update
+`CORS_ORIGINS` (the web app's address) and `VITE_SIGNALLING_URL` (the server's address) in
+`render.yaml` to match. If they are wrong, the browser blocks the app from creating rooms.
+
+Good to know:
+
+- Render's free servers sleep after 15 minutes without traffic and take about a minute to wake.
+  Rooms are kept in memory, so they are lost when the server sleeps or restarts.
+- There is no TURN relay yet, so two people on strict networks, such as some mobile data
+  connections, may not be able to connect.
 
 ## Repository layout
 
@@ -63,4 +86,3 @@ pytest
 | `docs/`           | Design summary and protocol                             |
 | `CLAUDE.md`       | Project guidelines and rules                            |
 | `ROADMAP.md`      | Phases and tasks                                        |
-| `holo_harness.py` | Script that drives Claude Code through the roadmap      |

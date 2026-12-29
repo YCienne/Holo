@@ -43,7 +43,7 @@ All phases, gates and tasks live in `ROADMAP.md`. When I say "next task", take t
 | Relay | Public STUN in development; TURN (coturn or a hosted service) from phase 3 |
 | Database | None until phase 4; then Postgres |
 | Tests | Vitest (web), pytest (server), Playwright (two-browser call test) |
-| Hosting | Frontend on Vercel; signalling server on Render |
+| Hosting | Render: the frontend as a static site, the signalling server as a web service |
  
 Use the latest stable version of each package at setup time, and keep the versions in the lockfiles. Don't add other libraries without asking me.
  
@@ -169,6 +169,8 @@ cd web && npm install
 npm run dev        # start the app
 npm run test       # Vitest
 npm run lint
+npx playwright install chromium  # once, before the first e2e run
+npm run test:e2e   # Playwright two-browser call test (starts both servers itself)
  
 # server
 cd server && pip install -r requirements.txt

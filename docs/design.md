@@ -17,10 +17,14 @@ connection.
 1. `media` opens the camera and microphone.
 2. `tracking` turns camera frames into a `PoseFrame`: body landmarks, head pose and face
    blendshapes.
+   Pose and face detection each run in their own web worker, so a slow detection never blocks
+   rendering. A busy detector skips camera frames instead of queueing them, and each pose result is
+   paired with the newest face result. The camera frames never leave the browser.
 3. `sync` packs the `PoseFrame` into a `pose` message, and unpacks it on the other side.
 4. `connection` handles signalling and the `RTCPeerConnection`.
 5. `avatar` loads the VRM model and drives its bones and face.
-6. `call-ui` provides the screens, controls, labels and a small mirrored self-preview.
+6. `call-ui` provides the screens, controls, labels and a small mirrored self-preview, and plays
+   the other person's voice.
 
 A FastAPI server does signalling only: it puts two people in a room and passes WebRTC setup
 messages between them. Movement and voice go over the WebRTC connection, through a TURN relay
@@ -64,7 +68,7 @@ Messages are listed in [`protocol.md`](protocol.md).
 
 React, TypeScript and Vite; MediaPipe Tasks Vision; Three.js through React Three Fiber with
 `@pixiv/three-vrm`; browser WebRTC; Python, FastAPI and WebSockets for signalling. Tests use
-Vitest, pytest and Playwright. The frontend is hosted on Vercel and the server on Render.
+Vitest, pytest and Playwright. The frontend and the server are both hosted on Render.
 There is no database until phase 4 (Postgres).
 
 ## Phases
