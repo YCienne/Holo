@@ -20,6 +20,21 @@ The avatar was judged to follow smoothly, and voice was clear in both directions
 mobile data and the PC used that iPhone's hotspot, so both were on one local network: this does not
 show that a call works across two networks. End-to-end delay was not measured.
 
+## Relayed call (29 December 2026)
+
+Two Chrome windows on the same PC, using the live site and ExpressTURN's free relay, with fake cameras
+and every direct route turned off. This shows that the relay works, not that a call works across two
+networks.
+
+- The call connected with both sides on the relay. Voice played and movement arrived in both
+  directions, and hanging up worked.
+- Once settled, a round trip between the two windows took about 340 to 400 ms, so roughly 170 to
+  200 ms each way for the network alone. That leaves little or no room in the 200 ms target.
+- Most of that is the distance to the relay: one round trip from the PC to it took about 150 to
+  200 ms. Cloudflare's STUN server answered the same PC in 45 ms, so a closer relay should be faster.
+
+Movement speed was not judged, because one PC was tracking for both sides.
+
 ## Tracking setups on the PC (28 December 2026)
 
 A standalone prototype on the same PC, with the real camera and a person in view, one 15-second
