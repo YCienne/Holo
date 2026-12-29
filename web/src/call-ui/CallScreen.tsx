@@ -49,7 +49,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
   const tracking = usePoseFrame(videoRef, hologramOn && camera.status === 'ready')
   const quality = useNetworkLadder(call.stats, call.channels)
   useSendPoseFrame(movementChannel, tracking.frame, hologramOn, quality)
-  const { frame: receivedFrame, frameRef: receivedFrameRef } = useReceivedPoseFrame(movementChannel)
+  const { frame: receivedFrame, getPoseFrame } = useReceivedPoseFrame(movementChannel)
   const fps = useFrameRate(receivedFrame?.seq ?? null)
 
   useSendHologramState(controlChannel, hologramOn)
@@ -113,7 +113,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
       {hologramOn && !errorMessage && !tracking.frame && (
         <p>Getting your avatar ready. The first time can take a minute or two.</p>
       )}
-      <AvatarScene poseFrameRef={receivedFrameRef} />
+      <AvatarScene getPoseFrame={getPoseFrame} />
       <RemoteAudio stream={call.remoteAudio} />
       <HologramPausedLabel show={!peerHologramOn} />
       <WeakConnectionLabel whose="theirs" show={peerQuality === 'frozen'} />

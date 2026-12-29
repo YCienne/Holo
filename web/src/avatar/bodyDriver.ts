@@ -10,7 +10,11 @@ import { smoothingAlpha } from './smoothingRate'
 // A rate, not a fraction: smoothingAlpha turns this into the actual
 // slerp fraction for however much time elapsed this render, so the
 // perceived smoothing doesn't change with the render rate.
-export const BODY_SMOOTHING_RATE = 20
+//
+// Received frames are already blended (sync/createFramePlayback.ts), so this
+// only has to take out tracking jitter. It is quick to keep the delay it
+// adds, about 1000 / rate ms, small.
+export const BODY_SMOOTHING_RATE = 40
 
 export interface BodyDriver {
   update(vrm: VRM, frame: PoseFrame, delta: number): void

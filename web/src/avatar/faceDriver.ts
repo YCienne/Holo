@@ -11,7 +11,8 @@ import { smoothingAlpha } from './smoothingRate'
 // turns this into the actual slerp/lerp fraction for however much time
 // elapsed this render, so the perceived smoothing doesn't change with
 // the render rate.
-export const FACE_SMOOTHING_RATE = 20
+// Quick for the same reason as BODY_SMOOTHING_RATE.
+export const FACE_SMOOTHING_RATE = 40
 
 export interface FaceDriver {
   update(vrm: VRM, frame: PoseFrame, delta: number): void

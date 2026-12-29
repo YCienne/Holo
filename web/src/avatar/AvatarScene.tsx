@@ -1,5 +1,4 @@
 import { memo, useMemo, useRef } from 'react'
-import type { RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { VRM } from '@pixiv/three-vrm'
 import type { PoseFrame } from '../shared'
@@ -30,7 +29,7 @@ function CameraTarget() {
   return null
 }
 
-function Avatar({ vrm, poseFrameRef }: { vrm: VRM; poseFrameRef: RefObject<PoseFrame | null> }) {
+function Avatar({ vrm, getPoseFrame }: { vrm: VRM; getPoseFrame: () => PoseFrame | null }) {
   // Both drivers hold per-bone/per-expression smoothing state, so they
   // must stay the same instance across frames for one VRM (a fresh pair
   // per VRM load).
@@ -51,11 +50,11 @@ function Avatar({ vrm, poseFrameRef }: { vrm: VRM; poseFrameRef: RefObject<PoseF
   // correctly, which only reflects this frame's pose once bodyDriver has
   // set it.
   //
-  // poseFrame comes from a ref, not a prop: a prop would re-render this
+  // The pose is asked for here, not passed as a prop: a prop would re-render this
   // component and its R3F subtree for every frame, only to hand over a
   // value this callback already applies imperatively to Three.js objects.
   useFrame((_state, delta) => {
-    const poseFrame = poseFrameRef.current
+    const poseFrame = getPoseFrame()
     const now = performance.now()
     if (lastFrameTimeRef.current === null) lastFrameTimeRef.current = now
     if (poseFrame && poseFrame.seq !== lastFrameSeqRef.current) {
@@ -80,14 +79,15 @@ function Avatar({ vrm, poseFrameRef }: { vrm: VRM; poseFrameRef: RefObject<PoseF
 }
 
 export interface AvatarSceneProps {
-  poseFrameRef: RefObject<PoseFrame | null>
+  // Returns the pose to show now; called once per drawn frame. Must keep the
+  // same identity between renders (see below).
+  getPoseFrame: () => PoseFrame | null
 }
 
-// Memoized: poseFrameRef is a stable ref object (its .current mutates, but
-// the ref itself never changes identity), so once the VRM has loaded this
-// never needs to re-render in response to new pose data -- only Avatar's
-// own useFrame loop needs to see it, every tick, straight from the ref.
-export const AvatarScene = memo(function AvatarScene({ poseFrameRef }: AvatarSceneProps) {
+// Memoized: getPoseFrame is always the same function, so once the VRM has
+// loaded this never needs to re-render in response to new pose data -- only
+// Avatar's own useFrame loop needs to see it, by asking every tick.
+export const AvatarScene = memo(function AvatarScene({ getPoseFrame }: AvatarSceneProps) {
   const { status, vrm, error } = useVrm(AVATAR_URL)
 
   return (
@@ -98,7 +98,7 @@ export const AvatarScene = memo(function AvatarScene({ poseFrameRef }: AvatarSce
         <ambientLight intensity={0.6} />
         <directionalLight position={[1, 2, 2]} intensity={1} />
         <CameraTarget />
-        {vrm && <Avatar vrm={vrm} poseFrameRef={poseFrameRef} />}
+        {vrm && <Avatar vrm={vrm} getPoseFrame={getPoseFrame} />}
       </Canvas>
     </div>
   )

@@ -1,14 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PoseFrame } from '../shared'
+import { createFramePlayback } from './createFramePlayback'
+import type { FramePlayback } from './createFramePlayback'
 import { createFrameReceiver } from './createFrameReceiver'
 
 export interface ReceivedPoseFrame {
+  // The newest frame, exactly as received.
   frame: PoseFrame | null
-  // Mirrors `frame`, updated in the same place, for a consumer (AvatarScene)
-  // that reads the latest frame on its own render loop (R3F's useFrame)
-  // rather than needing a React re-render for every single one.
-  frameRef: RefObject<PoseFrame | null>
+  // The pose to draw right now, blended between received frames. For a
+  // consumer (AvatarScene) that asks once per drawn frame on its own render
+  // loop. Always the same function, so it never causes a re-render.
+  getPoseFrame: () => PoseFrame | null
 }
 
 // Wires an RTCDataChannel (the `movement` channel from `connection`) to a
@@ -17,11 +19,11 @@ export interface ReceivedPoseFrame {
 // tracking starts over on every new connection.
 export function useReceivedPoseFrame(channel: RTCDataChannel | null): ReceivedPoseFrame {
   const [frame, setFrame] = useState<PoseFrame | null>(null)
-  const frameRef = useRef<PoseFrame | null>(null)
+  const playbackRef = useRef<FramePlayback | null>(null)
   // Resets `frame` during render when the channel changes (a new
   // connection), rather than in an effect, following React's own pattern
   // for adjusting state in response to a changed prop. React forbids
-  // writing a ref during render, so frameRef is reset in a layout effect:
+  // writing a ref during render, so playback is reset in a layout effect:
   // that runs as part of the same commit, before the avatar's next
   // animation frame could read the old connection's pose.
   const [trackedChannel, setTrackedChannel] = useState(channel)
@@ -31,7 +33,7 @@ export function useReceivedPoseFrame(channel: RTCDataChannel | null): ReceivedPo
   }
 
   useLayoutEffect(() => {
-    frameRef.current = null
+    playbackRef.current = createFramePlayback()
   }, [channel])
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export function useReceivedPoseFrame(channel: RTCDataChannel | null): ReceivedPo
       if (typeof event.data !== 'string') return
       const received = receiver.receive(event.data)
       if (received) {
-        frameRef.current = received
+        playbackRef.current?.add(received, performance.now())
         setFrame(received)
       }
     }
@@ -54,5 +56,7 @@ export function useReceivedPoseFrame(channel: RTCDataChannel | null): ReceivedPo
     }
   }, [channel])
 
-  return { frame, frameRef }
+  const getPoseFrame = useCallback(() => playbackRef.current?.getFrame(performance.now()) ?? null, [])
+
+  return { frame, getPoseFrame }
 }
