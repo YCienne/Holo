@@ -35,15 +35,24 @@ export function parseIceConfig(data: unknown): IceConfig | null {
 }
 
 // Validated the same as anything else received from the network
-// (CLAUDE.md): falls back to a public STUN server rather than trusting an
-// unexpected response shape.
+// (CLAUDE.md). Null if the server can't be reached or its answer isn't
+// usable, for a caller that already has a config to fall back on.
+export async function refreshIceConfig(timeoutMs: number): Promise<IceConfig | null> {
+  return requestIceConfig({ signal: AbortSignal.timeout(timeoutMs) })
+}
+
+// The same, but falls back to a public STUN server.
 export async function fetchIceConfig(): Promise<IceConfig> {
+  return (await requestIceConfig()) ?? FALLBACK_ICE_CONFIG
+}
+
+async function requestIceConfig(options?: RequestInit): Promise<IceConfig | null> {
   try {
-    const response = await fetch(`${getSignallingHttpUrl()}/ice-config`)
-    if (!response.ok) return FALLBACK_ICE_CONFIG
+    const response = await fetch(`${getSignallingHttpUrl()}/ice-config`, options)
+    if (!response.ok) return null
     const data: unknown = await response.json()
-    return parseIceConfig(data) ?? FALLBACK_ICE_CONFIG
+    return parseIceConfig(data)
   } catch {
-    return FALLBACK_ICE_CONFIG
+    return null
   }
 }

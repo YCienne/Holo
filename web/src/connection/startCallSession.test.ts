@@ -134,6 +134,30 @@ describe('startCallSession, once connected', () => {
     expect(handlers.onStatus).toHaveBeenLastCalledWith('reconnecting')
   })
 
+  it('reconnects with a newly fetched relay login, or the old one if the server does not answer', async () => {
+    const newServers = [{ urls: 'turn:relay.test:3478', username: 'new', credential: 'new' }]
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ iceServers: newServers }))
+    await receive({ type: 'peer-joined' })
+    expect(latestPeerConnection().config).toEqual({ iceServers: newServers })
+
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('timed out'))
+    await receive({ type: 'peer-joined' })
+    expect(connections()).toBe(3)
+    expect(latestPeerConnection().config).toEqual({ iceServers: newServers })
+  })
+
+  it('does not build a connection if it rejoined while waiting for the relay login', async () => {
+    let answer: (response: Response) => void = () => undefined
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    await receive({ type: 'peer-joined' })
+    await vi.advanceTimersByTimeAsync(ATTEMPT_MS) // rejoins
+    answer(Response.json({ iceServers: [] }))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(sockets()).toBe(2)
+    expect(connections()).toBe(1)
+  })
+
   it('keeps trying while there is no network, then gives up after 30 seconds', async () => {
     changeState('disconnected')
     await vi.advanceTimersByTimeAsync(SELF_RECOVERY_MS)

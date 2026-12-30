@@ -1,7 +1,7 @@
 import type { ServerMessage } from '../shared'
 import { createPeerConnection } from './createPeerConnection'
 import type { DataChannels, PeerConnection } from './createPeerConnection'
-import { fetchIceConfig } from './fetchIceConfig'
+import { fetchIceConfig, refreshIceConfig } from './fetchIceConfig'
 import { connectSignalling } from './signallingClient'
 import type { SignallingClient } from './signallingClient'
 import { getSignallingWebSocketUrl } from './signallingUrl'
@@ -26,6 +26,10 @@ export const RETRY_DELAY_MS = 1000
 // From the moment the connection dropped until we give up (CLAUDE.md:
 // "Reconnecting (up to about 30 seconds)").
 export const GIVE_UP_MS = 30_000
+
+// Relay logins can expire during a long call, so reconnecting asks for new
+// ones, but not for long: the ones we have usually still work.
+const ICE_CONFIG_REFRESH_MS = 2000
 
 export const CONNECTION_LOST = 'The connection was lost'
 
@@ -143,24 +147,33 @@ export function startCallSession(roomCode: string, localStream: MediaStream, han
     return connection
   }
 
-  // A connection ready for a new offer or answer.
-  function takeFreshConnection(): PeerConnection {
+  // A connection ready for a new offer or answer, or null if `client` was
+  // replaced in the meantime.
+  async function takeFreshConnection(client: SignallingClient): Promise<PeerConnection | null> {
+    if (everConnected) {
+      // The other side is back, so give this attempt its full time. It also
+      // keeps the two sides from interrupting each other by rejoining in turns.
+      startReconnecting(ATTEMPT_MS)
+      iceConfig = (await refreshIceConfig(ICE_CONFIG_REFRESH_MS)) ?? iceConfig
+      if (closed || client !== signalling) return null
+    }
     const connection = peerConnection === null || negotiated ? replacePeerConnection() : peerConnection
     negotiated = true
-    // The other side is back, so give this attempt its full time. It also
-    // keeps the two sides from interrupting each other by rejoining in turns.
-    if (everConnected) startReconnecting(ATTEMPT_MS)
     return connection
   }
 
   async function handleMessage(message: ServerMessage, client: SignallingClient): Promise<void> {
     switch (message.type) {
-      case 'peer-joined':
-        client.sendOffer(await takeFreshConnection().createOffer())
+      case 'peer-joined': {
+        const connection = await takeFreshConnection(client)
+        if (connection) client.sendOffer(await connection.createOffer())
         break
-      case 'offer':
-        client.sendAnswer(await takeFreshConnection().createAnswerFor(message.sdp))
+      }
+      case 'offer': {
+        const connection = await takeFreshConnection(client)
+        if (connection) client.sendAnswer(await connection.createAnswerFor(message.sdp))
         break
+      }
       case 'answer':
         await peerConnection?.acceptAnswer(message.sdp)
         break
@@ -218,8 +231,6 @@ export function startCallSession(roomCode: string, localStream: MediaStream, han
   }
 
   async function start(): Promise<void> {
-    // Used for the whole call, including reconnecting, when the server may be
-    // hard to reach.
     iceConfig = await fetchIceConfig()
     if (closed) return
     replacePeerConnection()
