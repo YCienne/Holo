@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.joining import join_first
 
 client = TestClient(app)
 
@@ -15,7 +16,7 @@ def test_join_notifies_the_other_peer_already_in_the_room() -> None:
     code = _create_room_code()
 
     with client.websocket_connect(f"/ws/{code}") as first:
-        first.send_json({"type": "join"})
+        join_first(first, code)
 
         with client.websocket_connect(f"/ws/{code}") as second:
             second.send_json({"type": "join"})
@@ -27,7 +28,7 @@ def test_a_third_person_is_refused_with_room_full() -> None:
     code = _create_room_code()
 
     with client.websocket_connect(f"/ws/{code}") as first:
-        first.send_json({"type": "join"})
+        join_first(first, code)
 
         with client.websocket_connect(f"/ws/{code}") as second:
             second.send_json({"type": "join"})
@@ -43,7 +44,7 @@ def test_peer_left_is_sent_when_the_other_disconnects() -> None:
     code = _create_room_code()
 
     with client.websocket_connect(f"/ws/{code}") as first:
-        first.send_json({"type": "join"})
+        join_first(first, code)
 
         with client.websocket_connect(f"/ws/{code}") as second:
             second.send_json({"type": "join"})
@@ -56,7 +57,7 @@ def test_unknown_message_type_is_dropped_with_an_error() -> None:
     code = _create_room_code()
 
     with client.websocket_connect(f"/ws/{code}") as first:
-        first.send_json({"type": "join"})
+        join_first(first, code)
         first.send_json({"type": "not-a-real-message-type"})
 
         response = first.receive_json()

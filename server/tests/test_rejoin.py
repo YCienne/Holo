@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.rooms import Room, rooms
+from tests.joining import join_first
 
 client = TestClient(app)
 
@@ -27,7 +28,7 @@ def test_rejoining_replaces_the_old_connection_in_a_full_room() -> None:
         client.websocket_connect(f"/ws/{code}") as new_second,
     ):
         with client.websocket_connect(f"/ws/{code}") as old_second:
-            first.send_json(FIRST)
+            join_first(first, code, FIRST["clientId"])
             old_second.send_json(SECOND)
             assert first.receive_json() == {"type": "peer-joined"}
 
@@ -77,7 +78,7 @@ def test_a_third_person_is_still_refused() -> None:
         client.websocket_connect(f"/ws/{code}") as second,
         client.websocket_connect(f"/ws/{code}") as third,
     ):
-        first.send_json(FIRST)
+        join_first(first, code, FIRST["clientId"])
         second.send_json(SECOND)
         assert first.receive_json() == {"type": "peer-joined"}
 
@@ -94,7 +95,7 @@ def test_people_without_a_client_id_never_replace_each_other() -> None:
         client.websocket_connect(f"/ws/{code}") as second,
         client.websocket_connect(f"/ws/{code}") as third,
     ):
-        first.send_json({"type": "join"})
+        join_first(first, code)
         second.send_json({"type": "join"})
         assert first.receive_json() == {"type": "peer-joined"}
 
