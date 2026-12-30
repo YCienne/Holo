@@ -1,8 +1,8 @@
 name: Checks
 
 # The same checks as the `Check:` lines in ROADMAP.md, plus the web build.
-# The two-browser call test (npm run test:e2e) isn't here: it needs a real
-# graphics card for tracking.
+# The test of the real tracking models (npm run test:e2e:tracking) isn't here:
+# it needs a real graphics card.
 on:
   pull_request:
   push:
@@ -58,3 +58,36 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+
+  call:
+    name: Call
+    runs-on: ubuntu-24.04 # for the same Python version as above
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.15.0 # keep in step with render.yaml
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.12.10 # keep in step with render.yaml
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - run: npm ci
+      - run: pip install -r ../server/requirements.txt
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Keep the recording of a failed call
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-call
+          path: web/test-results
+          retention-days: 7

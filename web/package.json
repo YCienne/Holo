@@ -11,7 +11,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=call",
+    "test:e2e:tracking": "playwright test --project=tracking",
     "preview": "vite preview"
   },
   "dependencies": {

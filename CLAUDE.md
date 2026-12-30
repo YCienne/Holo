@@ -171,6 +171,7 @@ npm run test       # Vitest
 npm run lint
 npx playwright install chromium  # once, before the first e2e run
 npm run test:e2e   # Playwright two-browser call test (starts both servers itself)
+npm run test:e2e:tracking  # the same with the real tracking models (needs a graphics card)
  
 # server
 cd server && pip install -r requirements.txt
