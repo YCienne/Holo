@@ -49,7 +49,8 @@ uvicorn app.main:app --reload
 # from web/
 npm run lint
 npm run test
-npm run test:e2e   # two-browser call; starts both servers itself
+npm run test:e2e   # two-browser call with stand-in tracking; starts both servers itself
+npm run test:e2e:tracking   # the same with the real tracking models; needs a graphics card
 
 # from server/
 ruff check .
