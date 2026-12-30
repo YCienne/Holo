@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { parseControlMessage } from './parseControlMessage'
+import { subscribeToControlMessages } from './controlMessages'
 
 // Tracks the peer's hologram state from `control` channel messages, so
 // the call screen can show "Hologram paused" when they turn theirs off.
@@ -15,17 +15,9 @@ export function useReceivedHologramState(channel: RTCDataChannel | null): 'on' |
 
   useEffect(() => {
     if (!channel) return
-
-    function handleMessage(event: MessageEvent<unknown>): void {
-      if (typeof event.data !== 'string') return
-      const message = parseControlMessage(event.data)
-      if (message?.type === 'hologram') setState(message.state)
-    }
-
-    channel.addEventListener('message', handleMessage)
-    return () => {
-      channel.removeEventListener('message', handleMessage)
-    }
+    return subscribeToControlMessages(channel, (message) => {
+      if (message.type === 'hologram') setState(message.state)
+    })
   }, [channel])
 
   return state

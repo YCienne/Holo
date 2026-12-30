@@ -1,3 +1,4 @@
+import { rememberControlMessages } from './controlMessages'
 import { readConnectionStats } from './readConnectionStats'
 import type { ConnectionStats } from './readConnectionStats'
 
@@ -38,7 +39,10 @@ export function createPeerConnection(
 
   function noteChannel(channel: RTCDataChannel): void {
     if (channel.label === 'movement') channels.movement = channel
-    else if (channel.label === 'control') channels.control = channel
+    else if (channel.label === 'control') {
+      channels.control = channel
+      rememberControlMessages(channel)
+    }
 
     if (channels.movement && channels.control) {
       handlers.onDataChannels({ movement: channels.movement, control: channels.control })
