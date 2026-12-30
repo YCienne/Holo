@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { subscribeToControlMessages } from './controlMessages'
 import { createPeerConnection } from './createPeerConnection'
 import {
   FakeRTCDataChannel,
@@ -145,6 +146,17 @@ describe('createPeerConnection', () => {
     const [channels] = onDataChannels.mock.calls[0] as [{ movement: unknown; control: unknown }]
     expect(channels.movement).toBeDefined()
     expect(channels.control).toBeDefined()
+  })
+
+  it('keeps control messages that arrive before anything has subscribed', () => {
+    createPeerConnection({ iceServers: [] }, handlers())
+    const control = new FakeRTCDataChannel('control')
+    latestPeerConnection().ondatachannel?.({ channel: control })
+    control.simulateMessage(JSON.stringify({ type: 'hologram', state: 'off' }))
+
+    const onMessage = vi.fn()
+    subscribeToControlMessages(control as unknown as RTCDataChannel, onMessage)
+    expect(onMessage).toHaveBeenCalledExactlyOnceWith({ type: 'hologram', state: 'off' })
   })
 
   it('calls onDataChannels once both channels arrive via ondatachannel (the answering side)', () => {
