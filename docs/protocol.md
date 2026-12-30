@@ -52,8 +52,14 @@ connecting; connecting with an unknown code gets an `error` with code `room-not-
 Asks to enter the room.
 
 ```json
-{ "type": "join" }
+{ "type": "join", "clientId": "5f0c8f3e-2b7a-4c55-9d5e-0c1f7f3f8a21" }
 ```
+
+`clientId` is random (16 to 64 characters), made by the browser for one call and kept only in memory.
+If a connection with the same `clientId` is already in the room, the new one replaces it: after a
+network drop the server can take a while to notice that the old connection is dead, and the room
+would otherwise look full. The other person gets `peer-joined` again, and no `peer-left`. The server
+never passes `clientId` on. It is optional, so pages from before it existed still work.
 
 ### `peer-joined`
 
