@@ -1,11 +1,11 @@
 import asyncio
 
 import pytest
-from fastapi import WebSocketDisconnect
+from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.rooms import Room
+from app.rooms import Room, rooms
 
 client = TestClient(app)
 
@@ -24,26 +24,49 @@ def test_rejoining_replaces_the_old_connection_in_a_full_room() -> None:
 
     with (
         client.websocket_connect(f"/ws/{code}") as first,
-        client.websocket_connect(f"/ws/{code}") as old_second,
         client.websocket_connect(f"/ws/{code}") as new_second,
     ):
-        first.send_json(FIRST)
-        old_second.send_json(SECOND)
-        assert first.receive_json() == {"type": "peer-joined"}
+        with client.websocket_connect(f"/ws/{code}") as old_second:
+            first.send_json(FIRST)
+            old_second.send_json(SECOND)
+            assert first.receive_json() == {"type": "peer-joined"}
 
-        new_second.send_json(SECOND)
+            new_second.send_json(SECOND)
 
-        # Announced as joining again, and never as leaving.
-        assert first.receive_json() == {"type": "peer-joined"}
-        with pytest.raises(WebSocketDisconnect):
-            old_second.receive_json()
+            assert first.receive_json() == {"type": "peer-joined"}
+            with pytest.raises(WebSocketDisconnect):
+                old_second.receive_json()
 
-        offer = {"type": "offer", "sdp": "v=0"}
-        first.send_json(offer)
-        assert new_second.receive_json() == offer
+        # Leaving the block above waits for the old connection's handler to
+        # finish, so a false "peer-left" would arrive before this answer.
         answer = {"type": "answer", "sdp": "v=0"}
         new_second.send_json(answer)
         assert first.receive_json() == answer
+        offer = {"type": "offer", "sdp": "v=0"}
+        first.send_json(offer)
+        assert new_second.receive_json() == offer
+
+
+def test_a_connection_replaced_while_it_is_sending_ends_quietly() -> None:
+    code = _create_room_code()
+    room = rooms.get(code)
+    assert room is not None
+    deliver = room.broadcast_except
+
+    async def replaced_while_sending(sender: WebSocket, message: dict[str, object]) -> None:
+        await deliver(sender, message)
+        if message["type"] == "offer":
+            room.remove(sender)
+            await sender.close()
+
+    room.broadcast_except = replaced_while_sending  # type: ignore[method-assign]
+
+    # An error in the handler would be raised here, on leaving the block.
+    with client.websocket_connect(f"/ws/{code}") as websocket:
+        websocket.send_json(FIRST)
+        websocket.send_json({"type": "offer", "sdp": "v=0"})
+        with pytest.raises(WebSocketDisconnect):
+            websocket.receive_json()
 
 
 def test_a_third_person_is_still_refused() -> None:
