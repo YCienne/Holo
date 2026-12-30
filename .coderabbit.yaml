@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_review:
+    # Tasks go into a phase branch. By default only pull requests into the
+    # default branch are reviewed.
+    base_branches:
+      - phase-.*
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - CLAUDE.md
+      - docs/protocol.md
