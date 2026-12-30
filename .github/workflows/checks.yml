@@ -82,7 +82,7 @@ jobs:
           cache-dependency-path: server/requirements.txt
       - run: npm ci
       - run: pip install -r ../server/requirements.txt
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps --no-shell chromium
       - run: npm run test:e2e
       - name: Keep the recording of a failed call
         if: failure()

@@ -15,11 +15,12 @@ function findServerPython(): string {
 
 const chrome = {
   ...devices['Desktop Chrome'],
+  // The full browser, not Playwright's cut-down "headless shell", so the test
+  // runs in what people really use.
+  channel: 'chromium',
   launchOptions: {
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-permissions'],
-    // Headless runs normally use a separate "headless shell" download;
-    // when it isn't available, fall back to the full Chrome build's
-    // own headless mode instead.
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    // To use an installed Chrome instead of Playwright's download.
     executablePath: process.env.PLAYWRIGHT_CHROME_PATH,
   },
 }
