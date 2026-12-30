@@ -3,6 +3,8 @@ reviews:
   auto_review:
     # Tasks go into a phase branch. By default only pull requests into the
     # default branch are reviewed.
+    # Automatic reviews also need the repository to have 10 stars. Until then,
+    # comment "@coderabbitai review" on a pull request to ask for one.
     base_branches:
       - phase-.*
 knowledge_base:
