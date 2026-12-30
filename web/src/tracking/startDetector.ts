@@ -32,7 +32,9 @@ export function startDetector<K extends DetectorKind>(kind: K, callbacks: Detect
   let ready = false
   let busy = false
   let stopped = false
-  let lastVideoTime = -1
+  // Starts at 0 so that a camera still at time 0 is skipped: Chrome says it has
+  // a frame by then, but refuses to copy it until the video starts moving.
+  let lastVideoTime = 0
 
   // terminate() also drops the model, its GPU context and any detection in
   // progress, so nothing keeps tracking after this returns.

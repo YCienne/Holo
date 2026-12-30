@@ -83,6 +83,16 @@ describe('startDetector', () => {
     expect(createImageBitmap).toHaveBeenCalledTimes(1)
   })
 
+  it('waits for the video to start moving, as its very first frame cannot be copied yet', () => {
+    const detector = start()
+    latestDetectorWorker('pose').emit({ type: 'ready' })
+    detector.offerFrame(fakeVideo(0))
+    expect(createImageBitmap).not.toHaveBeenCalled()
+
+    detector.offerFrame(fakeVideo(0.02))
+    expect(createImageBitmap).toHaveBeenCalledTimes(1)
+  })
+
   it('retries on the CPU in a fresh worker when the GPU delegate fails', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     start()

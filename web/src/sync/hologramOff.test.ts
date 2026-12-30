@@ -11,7 +11,7 @@ import { useSendPoseFrame } from './useSendPoseFrame'
 // not just within each hook's own unit tests.
 
 function fakeVideo(): HTMLVideoElement {
-  return { readyState: 2, currentTime: 0 } as unknown as HTMLVideoElement
+  return { readyState: 2, currentTime: 1 } as unknown as HTMLVideoElement
 }
 
 function emitDetections() {
