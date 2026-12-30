@@ -4,8 +4,8 @@ import type { PeerConnection } from './createPeerConnection'
 import type { ConnectionStats } from './readConnectionStats'
 import { STATS_INTERVAL_MS, useConnectionStats } from './useConnectionStats'
 
-const FIRST: ConnectionStats = { roundTripTimeMs: 100, voicePacketLoss: 0 }
-const SECOND: ConnectionStats = { roundTripTimeMs: 300, voicePacketLoss: 0.1 }
+const FIRST: ConnectionStats = { roundTripTimeMs: 100, voicePacketLoss: 0, relayed: false }
+const SECOND: ConnectionStats = { roundTripTimeMs: 300, voicePacketLoss: 0.1, relayed: false }
 
 function fakeConnection() {
   const readStats = vi.fn<() => Promise<ConnectionStats>>().mockResolvedValue(FIRST)

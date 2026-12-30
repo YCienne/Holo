@@ -39,6 +39,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* At the bottom, clear of the avatar, which is filmed to measure delay. */
+.delay-readout {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  font-size: 13px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.delay-readout dd {
+  margin: 0;
+}
+
 .avatar-scene {
   display: flex;
   flex-direction: column;

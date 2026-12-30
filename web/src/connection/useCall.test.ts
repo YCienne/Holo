@@ -153,7 +153,7 @@ describe('useCall', () => {
       pc.onconnectionstatechange?.()
     })
     await waitFor(() => {
-      expect(result.current.stats).toEqual({ roundTripTimeMs: 50, voicePacketLoss: 0.02 })
+      expect(result.current.stats).toEqual({ roundTripTimeMs: 50, voicePacketLoss: 0.02, relayed: null })
     })
 
     act(() => {

@@ -32,6 +32,23 @@ describe('readConnectionStats', () => {
     expect(readConnectionStats(report(received, reported)).voicePacketLoss).toBe(0.08)
   })
 
+  it('tells a relayed call from a direct one, whichever end uses the relay', () => {
+    const pair = { ...pairInUse, localCandidateId: 'L', remoteCandidateId: 'M' }
+    const relayedBetween = (localType: string, remoteType: string) =>
+      readConnectionStats(
+        report(
+          pair,
+          { id: 'L', type: 'local-candidate', candidateType: localType },
+          { id: 'M', type: 'remote-candidate', candidateType: remoteType },
+          { id: 'X', type: 'local-candidate', candidateType: 'relay' }, // gathered, not in use
+        ),
+      ).relayed
+
+    expect(relayedBetween('host', 'srflx')).toBe(false)
+    expect(relayedBetween('relay', 'srflx')).toBe(true)
+    expect(relayedBetween('host', 'relay')).toBe(true)
+  })
+
   it('keeps a real zero as zero', () => {
     const reported = { id: 'R', type: 'remote-inbound-rtp', kind: 'audio', fractionLost: 0 }
 
@@ -39,7 +56,7 @@ describe('readConnectionStats', () => {
   })
 
   it('reports missing or unusable values as unknown, not zero', () => {
-    const unknown = { roundTripTimeMs: null, voicePacketLoss: null }
+    const unknown = { roundTripTimeMs: null, voicePacketLoss: null, relayed: null }
 
     expect(readConnectionStats(report())).toEqual(unknown)
     expect(

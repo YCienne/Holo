@@ -5,6 +5,8 @@ export interface ConnectionStats {
   // Share of this side's recent voice packets that never reached the other
   // person, from 0 to 1.
   voicePacketLoss: number | null
+  // Whether the call goes through a TURN relay at either end.
+  relayed: boolean | null
 }
 
 type StatsEntry = Record<string, unknown>
@@ -36,15 +38,26 @@ function findPairInUse(entries: StatsEntry[]): StatsEntry | undefined {
   )
 }
 
-// Picks the two numbers the weak network ladder needs out of a WebRTC
-// stats report.
+function readRelayed(entries: StatsEntry[], pair: StatsEntry | undefined): boolean | null {
+  const ends = entries.filter(
+    (entry) =>
+      (entry.type === 'local-candidate' && entry.id === pair?.localCandidateId) ||
+      (entry.type === 'remote-candidate' && entry.id === pair?.remoteCandidateId),
+  )
+  if (ends.some((end) => end.candidateType === 'relay')) return true
+  return ends.length === 2 ? false : null
+}
+
+// Picks what the weak network ladder and the delay readout need out of a
+// WebRTC stats report.
 export function readConnectionStats(report: RTCStatsReport): ConnectionStats {
   const entries: StatsEntry[] = []
   report.forEach((entry: unknown) => {
     if (isStatsEntry(entry)) entries.push(entry)
   })
 
-  const roundTripTimeSeconds = readNumber(findPairInUse(entries), 'currentRoundTripTime')
+  const pairInUse = findPairInUse(entries)
+  const roundTripTimeSeconds = readNumber(pairInUse, 'currentRoundTripTime')
 
   // `remote-inbound-rtp` is the other browser's report on what it received
   // from us. We want that rather than the loss on what we receive, because
@@ -54,5 +67,6 @@ export function readConnectionStats(report: RTCStatsReport): ConnectionStats {
   return {
     roundTripTimeMs: roundTripTimeSeconds === null ? null : roundTripTimeSeconds * 1000,
     voicePacketLoss: readNumber(voiceReport, 'fractionLost'),
+    relayed: readRelayed(entries, pairInUse),
   }
 }

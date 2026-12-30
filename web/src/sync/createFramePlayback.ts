@@ -39,6 +39,8 @@ interface Arrival {
 export interface FramePlayback {
   add(frame: PoseFrame, now: number): void
   getFrame(now: number): PoseFrame | null
+  // How far behind the quickest recent frame playback is running, in ms.
+  getWait(): number | null
 }
 
 // Plays received frames slightly behind live, so that there is normally a
@@ -52,9 +54,13 @@ export function createFramePlayback(): FramePlayback {
   let delay: number | null = null
   let lastRead = 0
 
+  // The quickest recent frame is the reference for "on time".
+  function findQuickestTransit(): number {
+    return Math.min(...arrivals.map((arrival) => arrival.transit))
+  }
+
   function computeTargetDelay(): number {
-    // The quickest recent frame is the reference for "on time".
-    const quickest = Math.min(...arrivals.map((arrival) => arrival.transit))
+    const quickest = findQuickestTransit()
     // To blend all the way from one frame to the next, the next must be here
     // before playback reaches the first: that takes the gap between them, plus
     // however late the next one was.
@@ -106,6 +112,10 @@ export function createFramePlayback(): FramePlayback {
       frames = frames.slice(nextIndex - 1)
       const [older, newer] = frames
       return interpolatePoseFrames(older, newer, (playbackTime - older.t) / (newer.t - older.t))
+    },
+
+    getWait() {
+      return delay === null ? null : delay - findQuickestTransit()
     },
   }
 }

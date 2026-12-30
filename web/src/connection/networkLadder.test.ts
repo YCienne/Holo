@@ -5,7 +5,7 @@ import type { LadderState } from './networkLadder'
 import type { ConnectionStats } from './readConnectionStats'
 
 function reading(voicePacketLoss: number | null, roundTripTimeMs: number | null = 100): ConnectionStats {
-  return { voicePacketLoss, roundTripTimeMs }
+  return { voicePacketLoss, roundTripTimeMs, relayed: false }
 }
 
 const GOOD = reading(0)

@@ -17,6 +17,11 @@ function isSoloDemoUrl(): boolean {
   return new URLSearchParams(window.location.search).get('mode') === 'solo'
 }
 
+// Adding `debug` to the address shows the delay readout during a call.
+function isDebugUrl(): boolean {
+  return new URLSearchParams(window.location.search).has('debug')
+}
+
 // A shareable link just encodes the room code in the URL -- no router
 // needed for a single-page app with this few states.
 function linkForRoom(code: string): string {
@@ -34,6 +39,8 @@ function initialScreen(): Screen {
 
 function App() {
   const [screen, setScreen] = useState<Screen>(initialScreen)
+  // Read once: starting a call replaces the address with the room's link.
+  const [showDelay] = useState(isDebugUrl)
 
   function startCall(code: string): void {
     window.history.pushState(null, '', linkForRoom(code))
@@ -54,7 +61,9 @@ function App() {
   }
 
   if (screen.kind === 'call') {
-    return <CallScreen code={screen.code} link={linkForRoom(screen.code)} onEnded={endCall} />
+    return (
+      <CallScreen code={screen.code} link={linkForRoom(screen.code)} onEnded={endCall} showDelay={showDelay} />
+    )
   }
 
   if (screen.kind === 'ended') {
