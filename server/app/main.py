@@ -127,10 +127,12 @@ async def websocket_endpoint(websocket: WebSocket, code: str) -> None:
     await room.broadcast_except(websocket, PeerJoinedMessage().model_dump())
 
     try:
-        while True:
+        # A newer connection from the same client can replace this one during any
+        # await below, so check before waiting for a message and again after.
+        while websocket in room.connections:
             raw = await websocket.receive_text()
             if websocket not in room.connections:
-                break  # replaced by a newer connection from the same client
+                break
             message = parse_client_message(raw)
             if message is None:
                 await _send_error(websocket, "invalid-message", "Unknown or malformed message")
