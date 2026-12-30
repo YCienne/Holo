@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.joining import join_first
 
 client = TestClient(app)
 
@@ -15,7 +16,7 @@ def test_offer_is_forwarded_to_the_other_peer_unchanged() -> None:
     code = _create_room_code()
 
     with client.websocket_connect(f"/ws/{code}") as first:
-        first.send_json({"type": "join"})
+        join_first(first, code)
 
         with client.websocket_connect(f"/ws/{code}") as second:
             second.send_json({"type": "join"})
@@ -31,7 +32,7 @@ def test_answer_is_forwarded_to_the_other_peer_unchanged() -> None:
     code = _create_room_code()
 
     with client.websocket_connect(f"/ws/{code}") as first:
-        first.send_json({"type": "join"})
+        join_first(first, code)
 
         with client.websocket_connect(f"/ws/{code}") as second:
             second.send_json({"type": "join"})
@@ -47,7 +48,7 @@ def test_ice_candidate_is_forwarded_to_the_other_peer_unchanged() -> None:
     code = _create_room_code()
 
     with client.websocket_connect(f"/ws/{code}") as first:
-        first.send_json({"type": "join"})
+        join_first(first, code)
 
         with client.websocket_connect(f"/ws/{code}") as second:
             second.send_json({"type": "join"})
@@ -71,7 +72,7 @@ def test_malformed_offer_is_dropped_with_an_error() -> None:
     code = _create_room_code()
 
     with client.websocket_connect(f"/ws/{code}") as first:
-        first.send_json({"type": "join"})
+        join_first(first, code)
         first.send_json({"type": "offer"})  # missing required "sdp"
 
         response = first.receive_json()
