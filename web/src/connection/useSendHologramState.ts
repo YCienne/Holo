@@ -7,8 +7,23 @@ import type { ControlMessage } from '../shared'
 // avatar on the receiver's side.
 export function useSendHologramState(channel: RTCDataChannel | null, on: boolean): void {
   useEffect(() => {
-    if (!channel || channel.readyState !== 'open') return
-    const message: ControlMessage = { type: 'hologram', state: on ? 'on' : 'off' }
-    channel.send(JSON.stringify(message))
+    if (!channel) return
+    const openChannel = channel
+
+    function sendState(): void {
+      const message: ControlMessage = { type: 'hologram', state: on ? 'on' : 'off' }
+      openChannel.send(JSON.stringify(message))
+    }
+
+    if (channel.readyState === 'open') {
+      sendState()
+      return
+    }
+    // After reconnecting with the hologram off, the new channel is still
+    // opening. Without this the other side would never be told it is off.
+    channel.addEventListener('open', sendState)
+    return () => {
+      channel.removeEventListener('open', sendState)
+    }
   }, [channel, on])
 }

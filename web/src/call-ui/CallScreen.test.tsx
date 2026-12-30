@@ -170,8 +170,32 @@ describe('CallScreen', () => {
     // Real time: it takes three readings, a second apart.
     expect(await screen.findByText('Your connection is weak', undefined, { timeout: 8000 })).toBeInTheDocument()
     expect(screen.queryByText('Weak connection')).toBeNull()
-    expect(findControlChannel().sent).toContain(JSON.stringify({ type: 'quality', level: 'frozen' }))
+    await waitFor(() => {
+      expect(findControlChannel().sent).toContain(JSON.stringify({ type: 'quality', level: 'frozen' }))
+    })
   }, 15_000)
+
+  it('stays on the call screen and shows "Reconnecting" while the connection is down', async () => {
+    const onEnded = vi.fn()
+    render(<CallScreen code="ABC123" link="https://holo.example/?room=ABC123" onEnded={onEnded} />)
+    await connectCall()
+    const pc = latestPeerConnection()
+
+    function changeState(state: RTCPeerConnectionState): void {
+      act(() => {
+        pc.connectionState = state
+        pc.onconnectionstatechange?.()
+      })
+    }
+
+    changeState('disconnected')
+    expect(screen.getByText('Reconnecting')).toBeInTheDocument()
+    expect(screen.getByText('Hang up')).toBeInTheDocument()
+
+    changeState('connected')
+    expect(screen.queryByText('Reconnecting')).toBeNull()
+    expect(onEnded).not.toHaveBeenCalled()
+  })
 
   it('sends bye and ends the call when hanging up', async () => {
     const onEnded = vi.fn()

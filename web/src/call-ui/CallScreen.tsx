@@ -18,6 +18,7 @@ import { HangUpButton } from './HangUpButton'
 import { HologramPausedLabel } from './HologramPausedLabel'
 import { HologramToggle } from './HologramToggle'
 import { MuteButton } from './MuteButton'
+import { ReconnectingLabel } from './ReconnectingLabel'
 import { RemoteAudio } from './RemoteAudio'
 import { SelfPreview } from './SelfPreview'
 import { useFrameRate } from './useFrameRate'
@@ -87,6 +88,9 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
     setMuted((value) => !value)
   }
 
+  // The weak connection labels describe the connection that was lost.
+  const reconnecting = call.status === 'reconnecting'
+
   const errorMessage = camera.error ?? microphone.error ?? tracking.error
 
   if (call.status === 'error' || call.status === 'room-full' || call.status === 'ended') {
@@ -116,8 +120,9 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
       <AvatarScene getPoseFrame={getPoseFrame} />
       <RemoteAudio stream={call.remoteAudio} />
       <HologramPausedLabel show={!peerHologramOn} />
-      <WeakConnectionLabel whose="theirs" show={peerQuality === 'frozen'} />
-      <WeakConnectionLabel whose="yours" show={quality === 'frozen'} />
+      <ReconnectingLabel show={reconnecting} />
+      <WeakConnectionLabel whose="theirs" show={!reconnecting && peerQuality === 'frozen'} />
+      <WeakConnectionLabel whose="yours" show={!reconnecting && quality === 'frozen'} />
       <FrameRateCounter fps={fps} />
       <SelfPreview videoRef={videoRef} stream={camera.stream} />
       <div className="call-screen__controls">

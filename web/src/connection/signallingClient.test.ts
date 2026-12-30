@@ -13,17 +13,17 @@ afterEach(() => {
 
 describe('connectSignalling', () => {
   it('sends join as soon as the socket opens', () => {
-    connectSignalling('ws://example.test/ws/ABC123', { onMessage: vi.fn() })
+    connectSignalling('ws://example.test/ws/ABC123', 'test-client-id', { onMessage: vi.fn() })
     const socket = latestSocket()
 
     socket.open()
 
-    expect(socket.sent).toEqual([JSON.stringify({ type: 'join' })])
+    expect(socket.sent).toEqual([JSON.stringify({ type: 'join', clientId: 'test-client-id' })])
   })
 
   it('calls onOpen when the socket opens', () => {
     const onOpen = vi.fn()
-    connectSignalling('ws://example.test/ws/ABC123', { onMessage: vi.fn(), onOpen })
+    connectSignalling('ws://example.test/ws/ABC123', 'test-client-id', { onMessage: vi.fn(), onOpen })
     latestSocket().open()
 
     expect(onOpen).toHaveBeenCalledOnce()
@@ -31,7 +31,7 @@ describe('connectSignalling', () => {
 
   it('parses and forwards valid server messages', () => {
     const onMessage = vi.fn()
-    connectSignalling('ws://example.test/ws/ABC123', { onMessage })
+    connectSignalling('ws://example.test/ws/ABC123', 'test-client-id', { onMessage })
     latestSocket().receive(JSON.stringify({ type: 'peer-joined' }))
 
     expect(onMessage).toHaveBeenCalledWith({ type: 'peer-joined' })
@@ -39,14 +39,14 @@ describe('connectSignalling', () => {
 
   it('drops malformed server messages instead of forwarding them', () => {
     const onMessage = vi.fn()
-    connectSignalling('ws://example.test/ws/ABC123', { onMessage })
+    connectSignalling('ws://example.test/ws/ABC123', 'test-client-id', { onMessage })
     latestSocket().receive('not json')
 
     expect(onMessage).not.toHaveBeenCalled()
   })
 
   it('sends an offer, answer and ice-candidate once open', () => {
-    const client = connectSignalling('ws://example.test/ws/ABC123', { onMessage: vi.fn() })
+    const client = connectSignalling('ws://example.test/ws/ABC123', 'test-client-id', { onMessage: vi.fn() })
     const socket = latestSocket()
     socket.open()
     socket.sent = [] // ignore the join message sent on open
@@ -63,7 +63,7 @@ describe('connectSignalling', () => {
   })
 
   it('does not send while the socket is not open', () => {
-    const client = connectSignalling('ws://example.test/ws/ABC123', { onMessage: vi.fn() })
+    const client = connectSignalling('ws://example.test/ws/ABC123', 'test-client-id', { onMessage: vi.fn() })
     const socket = latestSocket()
 
     client.sendOffer('offer-sdp')
@@ -73,7 +73,7 @@ describe('connectSignalling', () => {
 
   it('calls onClose when the socket closes', () => {
     const onClose = vi.fn()
-    const client = connectSignalling('ws://example.test/ws/ABC123', { onMessage: vi.fn(), onClose })
+    const client = connectSignalling('ws://example.test/ws/ABC123', 'test-client-id', { onMessage: vi.fn(), onClose })
 
     client.close()
 

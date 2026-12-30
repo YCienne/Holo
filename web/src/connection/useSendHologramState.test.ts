@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
+import { FakeRTCDataChannel } from './testSupport/fakeRtcPeerConnection'
 import { useSendHologramState } from './useSendHologramState'
 
 function fakeOpenChannel(): RTCDataChannel {
@@ -48,12 +49,15 @@ describe('useSendHologramState', () => {
     }).not.toThrow()
   })
 
-  it('does not send when the channel is not open yet', () => {
-    const channel = { readyState: 'connecting', send: vi.fn() } as unknown as RTCDataChannel
+  it('waits for the channel to open, then sends the state', () => {
+    const channel = new FakeRTCDataChannel('control')
     renderHook(() => {
-      useSendHologramState(channel, false)
+      useSendHologramState(channel as unknown as RTCDataChannel, false)
     })
+    expect(channel.sent).toEqual([])
 
-    expect(channel.send).not.toHaveBeenCalled()
+    channel.simulateOpen()
+
+    expect(channel.sent).toEqual([JSON.stringify({ type: 'hologram', state: 'off' })])
   })
 })

@@ -4,6 +4,8 @@
 
 export interface JoinMessage {
   type: 'join'
+  // Random, made for one call; see docs/protocol.md.
+  clientId: string
 }
 
 export interface PeerJoinedMessage {
