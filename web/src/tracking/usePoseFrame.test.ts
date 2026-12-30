@@ -25,7 +25,7 @@ describe('usePoseFrame', () => {
       }),
     )
     vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrame)
-    video = { readyState: 2, currentTime: 0 }
+    video = { readyState: 2, currentTime: 1 }
     videoRef = { current: video as unknown as HTMLVideoElement }
   })
 
@@ -88,7 +88,7 @@ describe('usePoseFrame', () => {
     expect(latestDetectorWorker('face').detectCommands).toHaveLength(1)
 
     emitFace(0.1)
-    video.currentTime = 1
+    video.currentTime = 2
     await act(async () => {
       runAnimationFrame()
       await Promise.resolve()
