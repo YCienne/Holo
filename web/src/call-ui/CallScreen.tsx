@@ -13,6 +13,7 @@ import {
 import { useCamera, useMicrophone } from '../media'
 import { useReceivedPoseFrame, useSendPoseFrame } from '../sync'
 import { usePoseFrame } from '../tracking'
+import { DelayReadout } from './DelayReadout'
 import { FrameRateCounter } from './FrameRateCounter'
 import { HangUpButton } from './HangUpButton'
 import { HologramPausedLabel } from './HologramPausedLabel'
@@ -29,13 +30,14 @@ export interface CallScreenProps {
   code: string
   link: string
   onEnded: (reason: string) => void
+  showDelay?: boolean
 }
 
 // Owns the whole live-call wiring: media, tracking, the peer connection,
 // and sync in both directions. Each piece below is the same hook that
 // already has its own unit tests; this component is what proves they fit
 // together the way the call screen actually uses them.
-export function CallScreen({ code, link, onEnded }: CallScreenProps) {
+export function CallScreen({ code, link, onEnded, showDelay = false }: CallScreenProps) {
   const camera = useCamera()
   const microphone = useMicrophone()
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -50,7 +52,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
   const tracking = usePoseFrame(videoRef, hologramOn && camera.status === 'ready')
   const quality = useNetworkLadder(call.stats, call.channels)
   useSendPoseFrame(movementChannel, tracking.frame, hologramOn, quality)
-  const { frame: receivedFrame, getPoseFrame } = useReceivedPoseFrame(movementChannel)
+  const { frame: receivedFrame, getPoseFrame, getPlaybackWait } = useReceivedPoseFrame(movementChannel)
   const fps = useFrameRate(receivedFrame?.seq ?? null)
 
   useSendHologramState(controlChannel, hologramOn)
@@ -124,6 +126,7 @@ export function CallScreen({ code, link, onEnded }: CallScreenProps) {
       <WeakConnectionLabel whose="theirs" show={!reconnecting && peerQuality === 'frozen'} />
       <WeakConnectionLabel whose="yours" show={!reconnecting && quality === 'frozen'} />
       <FrameRateCounter fps={fps} />
+      {showDelay && <DelayReadout ownFrame={tracking.frame} stats={call.stats} getPlaybackWait={getPlaybackWait} />}
       <SelfPreview videoRef={videoRef} stream={camera.stream} />
       <div className="call-screen__controls">
         <HologramToggle on={hologramOn} onToggle={toggleHologram} />

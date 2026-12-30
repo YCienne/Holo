@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react'
 import type { ConnectionStats } from './readConnectionStats'
 import { useNetworkLadder } from './useNetworkLadder'
 
-const VERY_WEAK: ConnectionStats = { roundTripTimeMs: 100, voicePacketLoss: 0.5 }
+const VERY_WEAK: ConnectionStats = { roundTripTimeMs: 100, voicePacketLoss: 0.5, relayed: false }
 
 function renderLadder() {
   const initialProps: { stats: ConnectionStats | null; connection: string } = { stats: null, connection: 'first' }

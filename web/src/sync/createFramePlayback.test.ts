@@ -101,6 +101,20 @@ describe('createFramePlayback', () => {
     expect(Math.min(...newestAge)).toBeLessThanOrEqual(50 + MAX_WAIT_MS + RENDER_INTERVAL)
   })
 
+  it('reports the delay it adds, without the network’s share', () => {
+    const playback = createFramePlayback()
+    expect(playback.getWait()).toBeNull()
+    let shownAge = 0
+    every(1000 / 30, 3000).forEach((capturedAt, seq) => {
+      playback.add(frameAt(seq, capturedAt), capturedAt + 50)
+      const x = playback.getFrame(capturedAt + 50)?.joints.nose?.x ?? Number.NaN
+      shownAge = capturedAt + 50 - x * 1000
+    })
+
+    expect(playback.getWait()).toBeCloseTo(shownAge - 50)
+    expect(playback.getWait()).toBeCloseTo(1000 / 30)
+  })
+
   it('never moves backwards when the updates slow from 30 to 15 a second', () => {
     const captureTimes = [...every(1000 / 30, 3000), ...every(1000 / 15, 3000).map((t) => t + 3000)]
     const shown = play(captureTimes, () => 50, 6000)

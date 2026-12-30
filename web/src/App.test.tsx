@@ -25,14 +25,17 @@ vi.mock('./call-ui', () => ({
     code,
     link,
     onEnded,
+    showDelay,
   }: {
     code: string
     link: string
     onEnded: (reason: string) => void
+    showDelay: boolean
   }) => (
     <div>
       <p>call screen for {code}</p>
       <p>{link}</p>
+      {showDelay && <p>delay readout</p>}
       <button
         type="button"
         onClick={() => {
@@ -66,6 +69,19 @@ describe('App', () => {
   it('shows the home screen by default', () => {
     render(<App />)
     expect(screen.getByText('start')).toBeInTheDocument()
+  })
+
+  it('shows the delay readout only when asked to, and leaves it out of the shared link', () => {
+    setUrl('?debug')
+    render(<App />)
+    fireEvent.click(screen.getByText('start'))
+    expect(screen.getByText('delay readout')).toBeInTheDocument()
+    expect(screen.getByText(/room=ABC123$/)).toBeInTheDocument()
+    cleanup()
+
+    setUrl('?room=ABC123')
+    render(<App />)
+    expect(screen.queryByText('delay readout')).toBeNull()
   })
 
   it('shows the solo demo when ?mode=solo is in the URL', () => {

@@ -2,6 +2,21 @@
 
 The target is about 30 movement updates a second (`CLAUDE.md`, Behaviour targets).
 
+## How to measure delay
+
+The target is under 200 ms from someone moving to their avatar moving on the other screen.
+
+1. Start a call and add `&debug` to the address on both devices (or open the home page with `?debug`
+   before starting one). Each then shows its own part of the delay.
+2. For movement from A shown on B, add A's "My tracking", B's "Network, one way" and B's "My playback
+   wait". Add about 25 ms for the avatar's smoothing (`BODY_SMOOTHING_RATE`), which isn't shown.
+3. Put the devices side by side and film A's person and B's screen together in slow motion while they
+   raise an arm quickly. The time between the arm and the avatar starting to move is the real total. It
+   also includes the camera and the screen, which the app can't see.
+
+The network figure is half of WebRTC's round trip, so it is only right if both directions take about
+the same time. It is one reading, not an average, so watch it for a few seconds.
+
 ## Live call, PC and iPhone (28 December 2026)
 
 A call on https://holo-call.onrender.com between a Windows PC (Intel Iris Plus graphics) and an

@@ -11,6 +11,8 @@ export interface ReceivedPoseFrame {
   // consumer (AvatarScene) that asks once per drawn frame on its own render
   // loop. Always the same function, so it never causes a re-render.
   getPoseFrame: () => PoseFrame | null
+  // The delay that blending adds, in ms (FramePlayback.getWait).
+  getPlaybackWait: () => number | null
 }
 
 // Wires an RTCDataChannel (the `movement` channel from `connection`) to a
@@ -58,5 +60,7 @@ export function useReceivedPoseFrame(channel: RTCDataChannel | null): ReceivedPo
 
   const getPoseFrame = useCallback(() => playbackRef.current?.getFrame(performance.now()) ?? null, [])
 
-  return { frame, getPoseFrame }
+  const getPlaybackWait = useCallback(() => playbackRef.current?.getWait() ?? null, [])
+
+  return { frame, getPoseFrame, getPlaybackWait }
 }
