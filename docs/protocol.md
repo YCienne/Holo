@@ -161,9 +161,9 @@ Frozen.
   Like a low-visibility joint, the receiver eases the head and every expression back toward
   neutral rather than treating either as measured.
 
-Values are sent as readable JSON, rounded by the sender. Rounding is agreed but **not built yet**
-(phase 3, task 8 in `ROADMAP.md`); until then the web app sends full-length numbers. Receivers
-accept both, because rounding changes the length of the numbers and not the shape of the message.
+Values are sent as readable JSON, rounded by the sender (`web/src/sync/packPoseFrame.ts`). Receivers
+also accept full-length numbers, because rounding changes the length of the numbers and not the shape
+of the message.
 
 | Value                       | Decimal places | Smallest step            |
 | --------------------------- | -------------- | ------------------------ |
