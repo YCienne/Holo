@@ -5,8 +5,10 @@
 > [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi) could not be read at the time.
 >
 > - **Settled** (from `CLAUDE.md`): message names, which channel carries each one, and the rules.
-> - **Proposed** (needs approval): every field other than `type`, `seq`, `t`, the hologram on/off
->   state and the `quality` level, and every item under [Open questions](#open-questions).
+> - **Settled** (30 December 2026): the `pose` fields and their format. The iPhone app will use
+>   the same ones as the web app, so any later change has to be made in both.
+> - **Proposed** (needs approval): every other field, except `type`, the hologram on/off state,
+>   the `quality` level and anything marked settled under [Open questions](#open-questions).
 
 Every message is one JSON object with a `type` field. Receivers validate each message and drop
 (and log) anything unknown or malformed.
@@ -159,6 +161,18 @@ Frozen.
   Like a low-visibility joint, the receiver eases the head and every expression back toward
   neutral rather than treating either as measured.
 
+Values are sent as readable JSON, rounded by the sender. Rounding is agreed but **not built yet**
+(phase 3, task 8 in `ROADMAP.md`); until then the web app sends full-length numbers. Receivers
+accept both, because rounding changes the length of the numbers and not the shape of the message.
+
+| Value                       | Decimal places | Smallest step            |
+| --------------------------- | -------------- | ------------------------ |
+| joint `x`, `y`, `z`         | 3              | 1 mm                     |
+| joint `visibility`          | 2              | 0.01                     |
+| `head`                      | 4              | about a hundredth of a degree |
+| `face` scores               | 2              | 0.01                     |
+| `t`                         | 1              | 0.1 ms                   |
+
 The example shows only some joints and blendshapes.
 
 ```json
@@ -220,12 +234,16 @@ The sender is hanging up on purpose, so the receiver ends the call instead of tr
 
 These need a decision before the code that depends on them is written.
 
-1. **`pose` fields:** are the names and nesting of `head`, `face` and `joints` right? `joints`
-   now sends `nose`, `leftShoulder`, `rightShoulder`, `leftElbow`, `rightElbow`, `leftWrist`,
+1. ~~**`pose` fields:** are the names and nesting of `head`, `face` and `joints` right?~~
+   **Settled:** yes, they stay as they are for the first iPhone version. `joints` sends
+   `nose`, `leftShoulder`, `rightShoulder`, `leftElbow`, `rightElbow`, `leftWrist`,
    `rightWrist`, `leftHip`, `rightHip`, `leftKnee`, `rightKnee`, `leftAnkle` and `rightAnkle`
    (`web/src/shared/poseFrame.ts`) — fingers and legs-when-not-visible are not yet handled.
-2. **`pose` size:** all 52 blendshapes as named JSON is a few kilobytes per frame at 30 a second.
-   Is that acceptable, or should values be rounded, sent as arrays or packed as binary?
+2. ~~**`pose` size:** all 52 blendshapes as named JSON is a few kilobytes per frame at 30 a second.
+   Is that acceptable, or should values be rounded, sent as arrays or packed as binary?~~
+   **Settled:** named JSON with rounded values, because it is easy to read while two apps learn to
+   talk to each other. For a made-up full frame, rounding takes the size from about 108 KB/s to about
+   60 KB/s at 30 frames a second. Move to binary only if measurements on real calls show it is needed.
 3. ~~**`seq` restart:** does `seq` keep counting after hologram off and on, or after reconnecting?
    If it restarts, the receiver must reset, or it will drop every new frame.~~ **Settled:** `seq`
    keeps counting across a hologram pause and resume within the same call (`tracking/usePoseFrame`
