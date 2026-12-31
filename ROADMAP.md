@@ -83,8 +83,9 @@ Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff 
 ## Phase 5: Native iPhone app with AR
 Gate: The avatar stands life-size in the other person's room
 Approved: no
-Check: `echo "Phase 5 runs in a separate Swift repository"`
+Check: `echo "Phase 5 is tracked in the holo-ios repository"`
  
 - [x] 1. Set up xtool on Windows (through WSL) and run a small test app, a cube on the floor, on my iPhone 12. This can start before phases 3 and 4 are finished. (review)
-- [ ] 2. Plan the Swift app with me in a separate repository before any of its code is written.
+- [x] 2. Plan the Swift app with me in a separate repository before any of its code is written. The app lives in `holo-ios`, which has its own `CLAUDE.md` and `ROADMAP.md`.
+- [ ] 3. Finish the phases in the `holo-ios` roadmap. They can run alongside phases 3 and 4. Both apps follow `docs/protocol.md` here, so a message change has to be made in both.
  
