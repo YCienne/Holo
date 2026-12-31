@@ -176,6 +176,7 @@ npm run test:e2e:tracking  # the same with the real tracking models (needs a gra
 # server
 cd server && pip install -r requirements.txt
 uvicorn app.main:app --reload
-pytest
+pytest             # database tests need Postgres (see README.md)
+alembic upgrade head  # create or update the tables in DATABASE_URL
 ```
  

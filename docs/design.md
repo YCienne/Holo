@@ -84,7 +84,29 @@ Frozen, the other person sees "Weak connection" and you see "Your connection is 
 React, TypeScript and Vite; MediaPipe Tasks Vision; Three.js through React Three Fiber with
 `@pixiv/three-vrm`; browser WebRTC; Python, FastAPI and WebSockets for signalling. Tests use
 Vitest, pytest and Playwright. The frontend and the server are both hosted on Render.
-There is no database until phase 4 (Postgres).
+Postgres holds accounts and call history from phase 4, reached through SQLAlchemy, with Alembic for
+migrations.
+
+## Data model
+
+The tables are in `server/app/models.py`. The server doesn't use them yet: calls need no database,
+and rooms stay in memory. Movement data and audio are never stored.
+
+| Table               | Holds                                       | Columns                                                                |
+| ------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
+| `users`             | One row per person                          | `id`, `display_name`, `email`, `created_at`                            |
+| `avatars`           | Each user's avatars, at most one the default | `id`, `user_id`, `vrm_url`, `is_default`, `created_at`                |
+| `contacts`          | Who a user can call directly                | `user_id`, `contact_id`, `created_at`                                  |
+| `calls`             | One row per call                            | `id`, `room_code`, `started_at`, `ended_at`, `end_reason`              |
+| `call_participants` | Who was in each call, and when              | `id`, `call_id`, `user_id`, `joined_at`, `left_at`                     |
+| `quality_events`    | Each change of weak network step            | `id`, `participant_id`, `rung`, `recorded_at`                          |
+
+- `vrm_url` points to a file in object storage. The file itself is not in the database.
+- `end_reason` is `hung-up`, `connection-lost` or `timed-out`. `rung` is `normal`, `reduced`, `frozen`
+  or `reconnecting`.
+- A contact goes one way: if two people have each other as contacts, there are two rows.
+- Deleting a user removes their avatars and contacts. Calls stay for the other person, with the
+  deleted user's `user_id` empty. It is also empty for a guest who joined by link without an account.
 
 ## Phases
 

@@ -57,6 +57,26 @@ ruff check .
 pytest
 ```
 
+The database tests start their own temporary Postgres if it is installed, and are skipped if not. To
+use a server that is already running, set `TEST_DATABASE_URL` to its address: each test makes its own
+database there and removes it afterwards.
+
+## Database
+
+Postgres will hold accounts and call history (phase 4). Calls don't need it yet. To create the
+tables, or bring them up to date, set `DATABASE_URL` in `server/.env`, then from `server/`:
+
+```sh
+alembic upgrade head
+```
+
+After changing `server/app/models.py`, create the matching migration, and read it before you commit
+it, because Alembic doesn't notice every kind of change:
+
+```sh
+alembic revision --autogenerate -m "what changed"
+```
+
 ## Deploying
 
 Both halves run on Render: the signalling server as a web service and the web app as a static
