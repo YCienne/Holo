@@ -66,6 +66,7 @@ Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff 
 - [x] 5. TURN relay: support TURN servers and short-lived credentials in `/ice-config`.
 - [ ] 6. Measure delay end to end and record it in `docs/measurements.md`.
 - [ ] 7. Deploy the frontend and the server to Render; document the steps in `README.md`.
+- [ ] 8. `sync`: round the numbers in `pose` messages before sending, as set out in `docs/protocol.md`, with tests; record the message size before and after in `docs/measurements.md`.
  
 ## Phase 4: Accounts and history
 Gate: I can call a saved contact from their profile
@@ -84,5 +85,6 @@ Gate: The avatar stands life-size in the other person's room
 Approved: no
 Check: `echo "Phase 5 runs in a separate Swift repository"`
  
-- [ ] 1. Plan the Swift app with me in a separate repository before any code is written.
+- [x] 1. Set up xtool on Windows (through WSL) and run a small test app, a cube on the floor, on my iPhone 12. This can start before phases 3 and 4 are finished. (review)
+- [ ] 2. Plan the Swift app with me in a separate repository before any of its code is written.
  
