@@ -73,7 +73,7 @@ Gate: I can call a saved contact from their profile
 Approved: no
 Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff check . && pytest`
  
-- [ ] 1. Add Postgres with migrations for users, avatars, contacts, calls, call_participants and quality_events.
+- [x] 1. Add Postgres with migrations for users, avatars, contacts, calls, call_participants and quality_events.
 - [ ] 2. Add sign-in through an auth provider (to be agreed with me first).
 - [ ] 3. Avatars: let a user upload and choose a VRM avatar.
 - [ ] 4. Contacts: add, list and remove contacts.
