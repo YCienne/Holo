@@ -64,6 +64,20 @@ networks.
 
 Movement speed was not judged, because one PC was tracking for both sides.
 
+## Movement message size (31 December 2026)
+
+The average of 2,000 made-up full frames: all 13 joints, 52 face scores and the head rotation, with
+numbers as long as the trackers' own. "Before" sends them as they are, and "after" rounds them as set
+out in `protocol.md`.
+
+|        | One message | 30 a second |
+| ------ | ----------- | ----------- |
+| Before | 3,594 bytes | 108 KB/s    |
+| After  | 1,981 bytes | 59 KB/s     |
+
+This is the message itself, without what the network adds to each packet. It has not been measured
+on a real call.
+
 ## Tracking setups on the PC (28 December 2026)
 
 A standalone prototype on the same PC, with the real camera and a person in view, one 15-second
