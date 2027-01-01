@@ -1,8 +1,8 @@
 # Holo protocol
 
-> **Status: draft, not yet checked against the design doc.**
-> This was written from `CLAUDE.md` alone because the
-> [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi) could not be read at the time.
+> **This file is the source of truth for messages.** Where it differs from the
+> [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi), the differences are listed in
+> [`design.md`](design.md#differences-from-the-design-doc).
 >
 > - **Settled** (from `CLAUDE.md`): message names, which channel carries each one, and the rules.
 > - **Settled** (30 December 2026): the `pose` fields and their format. The iPhone app will use
