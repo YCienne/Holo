@@ -121,8 +121,6 @@ Tasks for each phase are in [`ROADMAP.md`](../ROADMAP.md).
 
 The roadmap has no open task for any of these.
 
-- **Old rooms are never deleted.** The design doc deletes a room when both people leave, or after 30
-  minutes empty. The server keeps every room until it restarts.
 - **No box for a room code.** The home screen can only start a call, so joining needs the link.
 - **No preview while waiting.** The waiting screen shows the link, without your own avatar or a tip
   about lighting.
