@@ -76,7 +76,7 @@ Gate: I can call a saved contact from their profile
 Approved: no
 Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff check . && pytest`
  
-- [ ] 1. Add Postgres with migrations for users, avatars, contacts, calls, call_participants and quality_events.
+- [x] 1. Add Postgres with migrations for users, avatars, contacts, calls, call_participants and quality_events.
 - [ ] 2. Server: check sign-ins from the iPhone app, using Supabase, and create a profile the first time someone signs in.
 - [ ] 3. Avatars: let a user upload and choose a VRM avatar. Only needed if VRM wins the comparison with the points figure in `holo-ios`.
 - [ ] 4. Server: add, list and remove contacts.
