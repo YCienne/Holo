@@ -69,16 +69,19 @@ Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff 
 - [x] 8. `sync`: round the numbers in `pose` messages before sending, as set out in `docs/protocol.md`, with tests; record the message size before and after in `docs/measurements.md`.
  
 ## Phase 4: Accounts and history
+Accounts are for the iPhone app only: people on the web join by link as guests. The server side is built here and the screens in `holo-ios`.
+Paused after task 1, until the iPhone app can make a full call (phase 3 of the `holo-ios` roadmap).
+
 Gate: I can call a saved contact from their profile
 Approved: no
 Check: `cd web && npm run lint && npm run test -- --run && cd ../server && ruff check . && pytest`
  
-- [ ] 1. Add Postgres with migrations for users, avatars, contacts, calls, call_participants and quality_events.
-- [ ] 2. Add sign-in through an auth provider (to be agreed with me first).
-- [ ] 3. Avatars: let a user upload and choose a VRM avatar.
-- [ ] 4. Contacts: add, list and remove contacts.
-- [ ] 5. Record calls, participants and quality events; show call history.
-- [ ] 6. Call a saved contact directly from their profile.
+- [x] 1. Add Postgres with migrations for users, avatars, contacts, calls, call_participants and quality_events.
+- [ ] 2. Server: check sign-ins from the iPhone app, using Supabase, and create a profile the first time someone signs in.
+- [ ] 3. Avatars: let a user upload and choose a VRM avatar. Only needed if VRM wins the comparison with the points figure in `holo-ios`.
+- [ ] 4. Server: add, list and remove contacts.
+- [ ] 5. Server: record calls, participants and quality events, and return a user's call history.
+- [ ] 6. Call a saved contact directly from their profile in the iPhone app. Both people need an account. Ringing a phone when the app is closed needs push notifications, and so the paid Apple Developer Program.
  
 ## Phase 5: Native iPhone app with AR
 Gate: The avatar stands life-size in the other person's room
