@@ -67,6 +67,7 @@ export function HomeScreen({ onStart }: HomeScreenProps) {
             onChange={(event) => {
               setTypedCode(event.target.value)
             }}
+            readOnly={busy !== null}
             placeholder="K7Q29M"
             autoComplete="off"
             autoCapitalize="characters"

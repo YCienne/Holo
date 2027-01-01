@@ -4,9 +4,9 @@ import { createRoom, roomExists } from '../connection'
 import { HomeScreen } from './HomeScreen'
 
 vi.mock('../connection', async () => ({
+  ...(await vi.importActual<typeof import('../connection')>('../connection')),
   createRoom: vi.fn(),
   roomExists: vi.fn(),
-  parseRoomCode: (await import('../connection/parseRoomCode')).parseRoomCode,
 }))
 
 function join(typed: string): void {
@@ -47,6 +47,8 @@ describe('HomeScreen', () => {
     render(<HomeScreen onStart={onStart} />)
 
     join('k7q 29m')
+    // So what is in the box is always the call being joined.
+    expect(screen.getByLabelText('Or join with a code')).toHaveAttribute('readonly')
 
     await waitFor(() => {
       expect(onStart).toHaveBeenCalledExactlyOnceWith('K7Q29M')
