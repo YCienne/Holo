@@ -45,7 +45,8 @@ Messages are listed in [`protocol.md`](protocol.md).
 - **Body:** our own retargeting from MediaPipe world landmarks to VRM bones, parent first, with
   smoothing. Kalidokit is not used.
 - **Face:** blendshape scores map directly onto VRM expressions; head pose drives the head.
-- **Visibility:** a joint below 0.5 visibility is hidden, not guessed.
+- **Visibility:** a joint below 0.5 visibility is not guessed. The avatar eases that part back to its
+  resting pose.
 - **No new frames:** the avatar plays a gentle idle breathing loop.
 
 ## Targets
@@ -96,26 +97,29 @@ There is no database until phase 4 (Postgres).
 | 4     | Accounts and history      | I can call a saved contact from their profile          |
 | 5     | Native iPhone app with AR | The avatar stands life-size in the other person's room |
 
+Accounts, contacts and call history (phase 4) are for the iPhone app only, with sign-in through
+Supabase. People on the web join by link as guests.
+
 Tasks for each phase are in [`ROADMAP.md`](../ROADMAP.md).
 
 ## Differences from the design doc
 
 ### Built differently
 
-| Design doc                                                  | Now                                                                                |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| The web app is hosted on Vercel                             | Render hosts both the web app and the server                                       |
-| `hologram` carries `"on": true` or `false`                  | It carries `"state": "on"` or `"off"`                                              |
-| `quality` carries `fps` and `level`                         | It carries `level` only                                                            |
-| `join` carries a display name                               | It carries a random `clientId`, used to rejoin after a network drop                |
-| During a call, your small corner preview is your own avatar | It is your camera's picture, shown only to you                                     |
-| Room codes look like `K7Q-29M`                              | They are 6 characters with no dash                                                 |
-| A `pose` message may later become binary                    | It stays as JSON with rounded numbers, unless real calls show a need               |
-| A full call needs about 21 KB/s each way                    | Movement alone is about 59 KB/s as JSON (see [`measurements.md`](measurements.md)) |
+| Design doc                                                  | Now                                                                                                                                                 |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The web app is hosted on Vercel                             | Render hosts both the web app and the server                                                                                                        |
+| `hologram` carries `"on": true` or `false`                  | It carries `"state": "on"` or `"off"`                                                                                                               |
+| `quality` carries `fps` and `level`                         | It carries `level` only                                                                                                                             |
+| `join` carries a display name                               | It carries a random `clientId`, used to rejoin after a network drop                                                                                 |
+| During a call, your small corner preview is your own avatar | It is your camera's picture, shown only to you                                                                                                      |
+| Room codes look like `K7Q-29M`                              | They are 6 characters with no dash                                                                                                                  |
+| A `pose` message may later become binary                    | It stays as JSON with rounded numbers, unless real calls show a need                                                                                |
+| A full call needs about 21 KB/s each way                    | Movement alone is about 59 KB/s as JSON, estimated from made-up frames and without what the network adds (see [`measurements.md`](measurements.md)) |
 
 ### Not built
 
-None of these has a task in the roadmap yet.
+The roadmap has no open task for any of these.
 
 - **Old rooms are never deleted.** The design doc deletes a room when both people leave, or after 30
   minutes empty. The server keeps every room until it restarts.
