@@ -66,13 +66,14 @@ def test_the_time_starts_again_when_the_last_person_leaves(clock: Clock) -> None
 
 
 def test_creating_a_room_removes_expired_ones_from_memory(clock: Clock) -> None:
-    for _ in range(3):
-        _create_room_code()
-    clock.now += EMPTY_ROOM_LIFETIME_SECONDS
+    _create_room_code()
+    clock.now += 1
+    still_valid = _create_room_code()
+    clock.now += EMPTY_ROOM_LIFETIME_SECONDS - 1
 
-    code = _create_room_code()
+    new = _create_room_code()
 
-    assert list(rooms._rooms) == [code]
+    assert list(rooms._rooms) == [still_valid, new]
 
 
 def test_a_room_that_expires_before_the_join_arrives_is_refused(clock: Clock) -> None:
