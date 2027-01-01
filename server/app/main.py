@@ -61,6 +61,11 @@ async def _send_error(websocket: WebSocket, code: str, message: str) -> None:
     await websocket.send_json(ErrorMessage(code=code, message=message).model_dump())
 
 
+async def _refuse_unknown_room(websocket: WebSocket, code: str) -> None:
+    await _send_error(websocket, "room-not-found", f"No room with code {code}")
+    await websocket.close()
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -91,14 +96,11 @@ async def get_room(code: str) -> RoomResponse:
 
 @app.websocket("/ws/{code}")
 async def websocket_endpoint(websocket: WebSocket, code: str) -> None:
-    room = rooms.get(code)
-    if room is None:
-        await websocket.accept()
-        await _send_error(websocket, "room-not-found", f"No room with code {code}")
-        await websocket.close()
-        return
-
+    room_exists = rooms.get(code) is not None
     await websocket.accept()
+    if not room_exists:
+        await _refuse_unknown_room(websocket, code)
+        return
 
     try:
         raw = await websocket.receive_text()
@@ -109,6 +111,12 @@ async def websocket_endpoint(websocket: WebSocket, code: str) -> None:
     if not isinstance(join_message, JoinMessage):
         await _send_error(websocket, "invalid-message", "Expected a join message")
         await websocket.close()
+        return
+
+    # Looked up again because an empty room can expire while waiting for the join.
+    room = rooms.get(code)
+    if room is None:
+        await _refuse_unknown_room(websocket, code)
         return
 
     # Someone rejoining after losing their network: the server can take a while

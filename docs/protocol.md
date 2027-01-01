@@ -43,7 +43,8 @@ Every message is one JSON object with a `type` field. Receivers validate each me
 
 Room codes are 6 characters from an alphabet with no `0`/`O` or `1`/`I`/`L`, so a shared code is
 never ambiguous when read aloud or typed. Rooms live only in memory and vanish when the server
-restarts (no call data is ever stored, per CLAUDE.md).
+restarts (no call data is ever stored, per CLAUDE.md). A room that has been empty for 30 minutes is
+deleted, and its code then works like one that never existed.
 
 ## WebSocket (signalling)
 

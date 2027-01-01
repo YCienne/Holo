@@ -1,6 +1,7 @@
 import logging
 import secrets
 from dataclasses import dataclass, field
+from time import monotonic
 
 from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
@@ -15,16 +16,29 @@ _CODE_LENGTH = 6
 # A room holds exactly two people (CLAUDE.md: "A room holds two people").
 MAX_CONNECTIONS = 2
 
+# How long a room is kept with nobody in it. Not deleted as soon as both people
+# leave: they may have lost the same network, and will look for it again.
+EMPTY_ROOM_LIFETIME_SECONDS = 30 * 60
+
 
 @dataclass
 class Room:
     code: str
     connections: list[WebSocket] = field(default_factory=list)
     _client_ids: dict[WebSocket, str] = field(default_factory=dict)
+    # Only counts while the room is empty. The lambda looks the clock up each
+    # time, so tests can replace it.
+    _empty_since: float = field(default_factory=lambda: monotonic())
 
     @property
     def is_full(self) -> bool:
         return len(self.connections) >= MAX_CONNECTIONS
+
+    @property
+    def is_expired(self) -> bool:
+        return not self.connections and (
+            monotonic() - self._empty_since >= EMPTY_ROOM_LIFETIME_SECONDS
+        )
 
     def add(self, websocket: WebSocket, client_id: str | None = None) -> None:
         self.connections.append(websocket)
@@ -37,6 +51,7 @@ class Room:
         if websocket not in self.connections:
             return False
         self.connections.remove(websocket)
+        self._empty_since = monotonic()
         return True
 
     def remove_by_client_id(self, client_id: str | None) -> WebSocket | None:
@@ -68,13 +83,17 @@ class RoomStore:
         self._rooms: dict[str, Room] = {}
 
     def create(self) -> Room:
+        # Clearing out here needs no timer, and memory only grows when a room
+        # is created.
+        self._rooms = {code: room for code, room in self._rooms.items() if not room.is_expired}
         code = self._generate_unique_code()
         room = Room(code=code)
         self._rooms[code] = room
         return room
 
     def get(self, code: str) -> Room | None:
-        return self._rooms.get(code)
+        room = self._rooms.get(code)
+        return None if room is None or room.is_expired else room
 
     def clear(self) -> None:
         self._rooms.clear()
