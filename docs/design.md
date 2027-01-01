@@ -1,9 +1,8 @@
 # Holo design summary
 
-> **Status: draft, not yet checked against the design doc.**
-> The [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi) could not be read when this
-> was written, so this summarises `CLAUDE.md`, `ROADMAP.md` and `docs/protocol.md` instead.
-> It may miss or misstate things in the design doc. If they disagree, ask before going ahead.
+This summarises how Holo works now. It was checked against the
+[design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi) on 1 January 2027, and
+[the differences](#differences-from-the-design-doc) are listed at the end.
 
 ## What Holo is
 
@@ -46,7 +45,8 @@ Messages are listed in [`protocol.md`](protocol.md).
 - **Body:** our own retargeting from MediaPipe world landmarks to VRM bones, parent first, with
   smoothing. Kalidokit is not used.
 - **Face:** blendshape scores map directly onto VRM expressions; head pose drives the head.
-- **Visibility:** a joint below 0.5 visibility is hidden, not guessed.
+- **Visibility:** a joint below 0.5 visibility is not guessed. The avatar eases that part back to its
+  resting pose.
 - **No new frames:** the avatar plays a gentle idle breathing loop.
 
 ## Targets
@@ -56,21 +56,21 @@ Messages are listed in [`protocol.md`](protocol.md).
 
 ## Weak networks
 
-| State        | Behaviour                                                              |
-| ------------ | ---------------------------------------------------------------------- |
-| Normal       | Full movement data                                                     |
+| State        | Behaviour                                                                          |
+| ------------ | ---------------------------------------------------------------------------------- |
+| Normal       | Full movement data                                                                 |
 | Reduced      | 15 updates a second; fingers and legs dropped first; head, face and shoulders kept |
-| Frozen       | No frames; idle loop; voice continues; "Weak connection" label         |
-| Reconnecting | "Reconnecting" label and idle loop; retries for up to about 30 seconds   |
-| Ended        | The call is over                                                       |
+| Frozen       | No frames; idle loop; voice continues; "Weak connection" label                     |
+| Reconnecting | "Reconnecting" label and idle loop; retries for up to about 30 seconds             |
+| Ended        | The call is over                                                                   |
 
 Each side reads its own connection about once a second and picks its own step. These limits are
 starting estimates, to be tuned on real weak networks (`web/src/connection/networkLadder.ts`):
 
-| Step    | Entered after 3 readings in a row of | Left after 10 readings in a row under |
-| ------- | ------------------------------------ | ------------------------------------- |
-| Reduced | 5% voice loss or a 600 ms round trip | 3% voice loss and 450 ms              |
-| Frozen  | 15% voice loss or a 1,200 ms round trip | 10% voice loss and 900 ms          |
+| Step    | Entered after 3 readings in a row of    | Left after 10 readings in a row under |
+| ------- | --------------------------------------- | ------------------------------------- |
+| Reduced | 5% voice loss or a 600 ms round trip    | 3% voice loss and 450 ms              |
+| Frozen  | 15% voice loss or a 1,200 ms round trip | 10% voice loss and 900 ms             |
 
 When the connection itself drops, the browser gets 3 seconds to recover by itself. After that, each
 side joins the room again and a new connection is set up. If that hasn't worked 30 seconds after the
@@ -88,13 +88,47 @@ There is no database until phase 4 (Postgres).
 
 ## Phases
 
-| Phase | Scope                      | Gate                                                     |
-| ----- | -------------------------- | -------------------------------------------------------- |
-| 0     | Design and setup           | Design agreed, guideline written, repo ready             |
-| 1     | Solo tracking demo         | The avatar follows me smoothly on my PC                  |
-| 2     | Two-browser call           | A full call works across two different networks          |
-| 3     | Weak networks and launch   | Under 200 ms delay; survives a bad network               |
-| 4     | Accounts and history       | I can call a saved contact from their profile            |
-| 5     | Native iPhone app with AR  | The avatar stands life-size in the other person's room   |
+| Phase | Scope                     | Gate                                                   |
+| ----- | ------------------------- | ------------------------------------------------------ |
+| 0     | Design and setup          | Design agreed, guideline written, repo ready           |
+| 1     | Solo tracking demo        | The avatar follows me smoothly on my PC                |
+| 2     | Two-browser call          | A full call works across two different networks        |
+| 3     | Weak networks and launch  | Under 200 ms delay; survives a bad network             |
+| 4     | Accounts and history      | I can call a saved contact from their profile          |
+| 5     | Native iPhone app with AR | The avatar stands life-size in the other person's room |
+
+Accounts, contacts and call history (phase 4) are for the iPhone app only, with sign-in through
+Supabase. People on the web join by link as guests.
 
 Tasks for each phase are in [`ROADMAP.md`](../ROADMAP.md).
+
+## Differences from the design doc
+
+### Built differently
+
+| Design doc                                                  | Now                                                                                                                                                 |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The web app is hosted on Vercel                             | Render hosts both the web app and the server                                                                                                        |
+| `hologram` carries `"on": true` or `false`                  | It carries `"state": "on"` or `"off"`                                                                                                               |
+| `quality` carries `fps` and `level`                         | It carries `level` only                                                                                                                             |
+| `join` carries a display name                               | It carries a random `clientId`, used to rejoin after a network drop                                                                                 |
+| During a call, your small corner preview is your own avatar | It is your camera's picture, shown only to you                                                                                                      |
+| Room codes look like `K7Q-29M`                              | They are 6 characters with no dash                                                                                                                  |
+| A `pose` message may later become binary                    | It stays as JSON with rounded numbers, unless real calls show a need                                                                                |
+| A full call needs about 21 KB/s each way                    | Movement alone is about 59 KB/s as JSON, estimated from made-up frames and without what the network adds (see [`measurements.md`](measurements.md)) |
+
+### Not built
+
+The roadmap has no open task for any of these.
+
+- **Old rooms are never deleted.** The design doc deletes a room when both people leave, or after 30
+  minutes empty. The server keeps every room until it restarts.
+- **No box for a room code.** The home screen can only start a call, so joining needs the link.
+- **No preview while waiting.** The waiting screen shows the link, without your own avatar or a tip
+  about lighting.
+- **No call again button.** The call ended screen only goes back to the home screen.
+- **`GET /rooms/{code}` doesn't say how many people are in the room.**
+- **Movement isn't lined up with the voice.** `t` is used to play movement evenly, not to match it to
+  the audio.
+- **Hidden joints return to rest.** The design doc hides a body part the camera can't see. The avatar
+  eases it back to its resting pose instead.

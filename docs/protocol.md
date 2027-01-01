@@ -1,14 +1,16 @@
 # Holo protocol
 
-> **Status: draft, not yet checked against the design doc.**
-> This was written from `CLAUDE.md` alone because the
-> [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi) could not be read at the time.
+> **This file is the source of truth for messages.** Where it differs from the
+> [design doc](https://claude.ai/artifact/T6G2Qhzgjvbzw7Df2aCrYi), the differences are listed in
+> [`design.md`](design.md#differences-from-the-design-doc).
 >
 > - **Settled** (from `CLAUDE.md`): message names, which channel carries each one, and the rules.
 > - **Settled** (30 December 2026): the `pose` fields and their format. The iPhone app will use
 >   the same ones as the web app, so any later change has to be made in both.
-> - **Proposed** (needs approval): every other field, except `type`, the hologram on/off state,
->   the `quality` level and anything marked settled under [Open questions](#open-questions).
+> - **In use, but not yet approved**: every other field. Clients must still send and accept them as
+>   written here, because the web app and the server already do. The exceptions, which are
+>   settled, are `type`, the hologram on/off state, the `quality` level and anything marked settled
+>   under [Open questions](#open-questions).
 
 Every message is one JSON object with a `type` field. Receivers validate each message and drop
 (and log) anything unknown or malformed.
@@ -154,7 +156,8 @@ Frozen.
   to the avatar's axes: Y points up, and Z points forward, towards the sender's camera
   (`tracking` negates MediaPipe's Y and Z, which point down and away from the camera, before a
   frame is ever sent -- the receiver never needs to know MediaPipe's own convention). A joint
-  with `visibility` below 0.5 is hidden on the receiver, not guessed.
+  with `visibility` below 0.5 is not guessed: the receiver ignores it, and the web app's avatar
+  eases that part back to its resting pose.
 - `head` is the head rotation as a quaternion `[x, y, z, w]`.
 - `face` maps blendshape names to scores from 0 to 1. An empty `face` means the face landmarker
   didn't detect a face this frame -- `head` is then a placeholder too, not a real measurement.
