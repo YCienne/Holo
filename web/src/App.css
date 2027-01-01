@@ -95,6 +95,32 @@
   color: #c0392b;
 }
 
+.home-screen__join {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-screen__join-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* At least 16px, or Safari on iPhone zooms in when the box is tapped. */
+.home-screen__code {
+  width: 9em;
+  font: 16px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.waiting-screen__code {
+  font-family: var(--mono);
+  letter-spacing: 0.1em;
+  color: var(--text-h);
+}
+
 .shareable-link {
   display: flex;
   gap: 8px;

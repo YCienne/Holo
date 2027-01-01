@@ -49,13 +49,14 @@ test('a call connects, keeps to the privacy rules, survives a lost network and e
   const network = await TestNetwork.start()
   const a = await openPage(browser, network, 'a')
   const b = await openPage(browser, network, 'b')
-  let link = ''
+  let code = ''
 
   try {
     await test.step('both people reach the call', async () => {
       await a.goto('/')
       await a.getByRole('button', { name: 'Start a call' }).click()
-      link = await a.locator('.shareable-link__input').inputValue()
+      code = (await a.locator('.waiting-screen__code').textContent()) ?? ''
+      const link = await a.locator('.shareable-link__input').inputValue()
       await b.goto(link)
       for (const page of [a, b])
         await expect(page.getByText('Hang up')).toBeVisible({ timeout: 30_000 })
@@ -68,11 +69,13 @@ test('a call connects, keeps to the privacy rules, survives a lost network and e
       }
     })
 
-    await test.step('a third person is refused', async () => {
+    await test.step('a third person, joining by the code, is refused', async () => {
       const third = await (
         await browser.newContext({ permissions: ['camera', 'microphone'] })
       ).newPage()
-      await third.goto(link)
+      await third.goto('/')
+      await third.getByLabel('Or join with a code').fill(code.toLowerCase())
+      await third.getByRole('button', { name: 'Join' }).click()
       await expect(third.getByText('This room already has two people in it')).toBeVisible({
         timeout: 20_000,
       })

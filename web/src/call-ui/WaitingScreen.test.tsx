@@ -7,15 +7,16 @@ afterEach(() => {
 })
 
 describe('WaitingScreen', () => {
-  it('shows a waiting message and the shareable link', () => {
+  it('shows a waiting message, the shareable link and the code', () => {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn().mockResolvedValue(undefined) },
       configurable: true,
     })
 
-    render(<WaitingScreen link="https://holo.example/?room=ABC123" />)
+    render(<WaitingScreen code="ABC234" link="https://holo.example/?room=ABC123" />)
 
     expect(screen.getByText('Waiting for the other person to join...')).toBeInTheDocument()
     expect(screen.getByDisplayValue('https://holo.example/?room=ABC123')).toBeInTheDocument()
+    expect(screen.getByText('ABC234')).toBeInTheDocument()
   })
 })
