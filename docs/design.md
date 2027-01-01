@@ -121,8 +121,7 @@ Tasks for each phase are in [`ROADMAP.md`](../ROADMAP.md).
 
 The roadmap has no open task for any of these.
 
-- **No box for a room code.** The home screen can only start a call, so joining needs the link.
-- **No preview while waiting.** The waiting screen shows the link, without your own avatar or a tip
+- **No preview while waiting.** The waiting screen shows the link and code, without your own avatar or a tip
   about lighting.
 - **No call again button.** The call ended screen only goes back to the home screen.
 - **`GET /rooms/{code}` doesn't say how many people are in the room.**

@@ -105,7 +105,7 @@ export function CallScreen({ code, link, onEnded, showDelay = false }: CallScree
     return (
       <div className="call-screen">
         {errorMessage && <p className="call-screen__error">{errorMessage}</p>}
-        <WaitingScreen link={link} />
+        <WaitingScreen code={code} link={link} />
       </div>
     )
   }
