@@ -17,6 +17,52 @@ The target is under 200 ms from someone moving to their avatar moving on the oth
 The network figure is half of WebRTC's round trip, so it is only right if both directions take about
 the same time. It is one reading, not an average, so watch it for a few seconds.
 
+## Delay, PC and phone (2 January 2027)
+
+A call on the live site, read from the `debug` numbers. It connected directly, without the relay. The
+PC was plugged in and connected through a second device's hotspot.
+
+| Movement from | Seen on | Tracking | Network, one way | Playback wait | Smoothing | Total      |
+| ------------- | ------- | -------- | ---------------- | ------------- | --------- | ---------- |
+| PC            | Phone   | 135 ms   | 88 ms            | 100 ms        | 25 ms     | **348 ms** |
+| Phone         | PC      | 31 ms    | 142 ms           | 100 ms        | 25 ms     | **298 ms** |
+
+Both are over the 200 ms target, and the camera and screen add a little more. Nothing was filmed, so
+the totals are added up rather than measured.
+
+- **The PC tracks slowly.** At 135 ms for each detection it can send about 7 updates a second. It took
+  60 ms in the December prototype below.
+- **The network is slow for a direct call.** The two network figures come from the same connection, a
+  moment apart, so the difference shows how much it varies.
+- **Playback wait is at its limit** (`MAX_WAIT_MS`) on both sides, because updates arrive far apart or
+  unevenly.
+
+### What slows tracking on the PC
+
+Measured in the solo demo on the same PC, in headless Chrome, with a photo of a person moving slightly
+as the camera. Each setup ran twice for 12 seconds. Times are medians for one body detection.
+
+| Setup                               | Body detection | Body updates a second |
+| ----------------------------------- | -------------- | --------------------- |
+| As now                              | 61 ms          | 14 to 15              |
+| Avatar drawn at half the rate       | 59 ms          | 15                    |
+| Avatar not drawn                    | 55 to 58 ms    | 15                    |
+| Face tracked 5 times a second       | 34 to 41 ms    | 18 to 21              |
+| Face tracking almost off            | 32 to 39 ms    | 21 to 24              |
+
+A second run, when the PC was slower overall, compared face rates:
+
+| Face tracked         | Body detection | Body updates a second |
+| -------------------- | -------------- | --------------------- |
+| As now (12 to 13)    | 68 to 72 ms    | 12 to 13              |
+| Up to 10 a second    | 75 to 78 ms    | 12                    |
+| Up to 7 a second     | 62 to 72 ms    | 13 to 14              |
+| Up to 5 a second     | 52 to 59 ms    | 14 to 15              |
+
+Drawing the avatar costs almost nothing. The face and body detectors slow each other down, but only a
+face rate too low for natural mouth movement helps much. None of this explains the 135 ms seen in the
+call, which is about twice what the same PC takes here.
+
 ## Live call, PC and iPhone (28 December 2026)
 
 A call on https://holo-call.onrender.com between a Windows PC (Intel Iris Plus graphics) and an
