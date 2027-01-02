@@ -50,6 +50,12 @@ describe('roomExists', () => {
     await expect(lookup).rejects.toThrow('Could not reach the server')
   })
 
+  it('asks the person to wait when the server has had too many requests', async () => {
+    stubFetch(429)
+
+    await expect(roomExists('K7Q29M')).rejects.toThrow('Too many tries')
+  })
+
   it('throws when the server has a problem, rather than calling the code wrong', async () => {
     stubFetch(503)
 

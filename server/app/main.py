@@ -2,7 +2,7 @@ import asyncio
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.ice_config import IceConfigResponse, get_ice_config
@@ -14,6 +14,7 @@ from app.messages import (
     RoomFullMessage,
     parse_client_message,
 )
+from app.rate_limit import create_room_limit, find_room_limit, ice_config_limit
 from app.rooms import RoomResponse, rooms
 
 load_dotenv()  # loads server/.env (gitignored) if present, before anything reads os.environ
@@ -73,20 +74,20 @@ async def health() -> dict[str, str]:
 
 # Unset fields are left out: a browser would read `"username": null` on a STUN
 # server as the text "null".
-@app.get("/ice-config", response_model_exclude_none=True)
+@app.get("/ice-config", response_model_exclude_none=True, dependencies=[Depends(ice_config_limit)])
 async def ice_config(response: Response) -> IceConfigResponse:
     # The response can hold credentials, so it must not be cached.
     response.headers["Cache-Control"] = "no-store"
     return get_ice_config()
 
 
-@app.post("/rooms", status_code=201)
+@app.post("/rooms", status_code=201, dependencies=[Depends(create_room_limit)])
 async def create_room() -> RoomResponse:
     room = rooms.create()
     return RoomResponse(code=room.code)
 
 
-@app.get("/rooms/{code}")
+@app.get("/rooms/{code}", dependencies=[Depends(find_room_limit)])
 async def get_room(code: str) -> RoomResponse:
     room = rooms.get(code)
     if room is None:

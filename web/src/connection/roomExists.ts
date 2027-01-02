@@ -1,4 +1,4 @@
-import { getSignallingHttpUrl } from './signallingUrl'
+import { TOO_MANY_REQUESTS, getSignallingHttpUrl } from './signallingUrl'
 
 // A sleeping server takes about a minute to wake up (README.md).
 const LOOKUP_TIMEOUT_MS = 90_000
@@ -17,6 +17,7 @@ export async function roomExists(code: string): Promise<boolean> {
     throw new Error('Could not reach the server. Please try again.')
   }
   if (response.status === 404) return false
+  if (response.status === 429) throw new Error(TOO_MANY_REQUESTS)
   if (!response.ok) throw new Error('Could not look up the code')
   return true
 }

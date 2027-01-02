@@ -10,3 +10,6 @@ export function getSignallingWebSocketUrl(code: string): string {
   const wsBase = getSignallingHttpUrl().replace(/^http/, 'ws')
   return `${wsBase}/ws/${code}`
 }
+
+// Shown when the server answers 429 (docs/protocol.md, rate limits).
+export const TOO_MANY_REQUESTS = 'Too many tries. Please wait a minute and try again.'

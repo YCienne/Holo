@@ -46,6 +46,10 @@ never ambiguous when read aloud or typed. Rooms live only in memory and vanish w
 restarts (no call data is ever stored, per CLAUDE.md). A room that has been empty for 30 minutes is
 deleted, and its code then works like one that never existed.
 
+One address can create 20 rooms, look up 30 codes and fetch `/ice-config` 60 times a minute. After
+that it gets a `429` until the next minute starts (`server/app/rate_limit.py`). Joining over the
+WebSocket is not limited.
+
 ## WebSocket (signalling)
 
 The client connects to `/ws/{code}`, so the room code is in the URL and not repeated in messages.
