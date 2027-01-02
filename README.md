@@ -93,9 +93,9 @@ encrypted, so the relay cannot read them. Any standard TURN service works; for p
 3. After the server restarts, `/ice-config` should list the `turn:` addresses. If it shows only
    `stun:`, look for a TURN warning in the server's logs.
 
-**Before a wider launch:** `/ice-config` is public and has no rate limit, so anyone could copy a fixed
-login and use up the relay allowance. Use a service that supports a shared secret (`TURN_SECRET`,
-which creates logins that expire after 4 hours) and add rate limits.
+**Before a wider launch:** `/ice-config` is public, so anyone could copy a fixed login and use up the
+relay allowance. The rate limit doesn't stop that, because one request is enough. Use a service that
+supports a shared secret (`TURN_SECRET`), which creates logins that expire after 4 hours.
 
 ## Repository layout
 

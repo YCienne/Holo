@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRoom } from './createRoom'
 
-function stubFetch(response: { ok: boolean; json: () => Promise<unknown> }) {
+function stubFetch(response: { ok: boolean; status?: number; json: () => Promise<unknown> }) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
 }
 
@@ -20,6 +20,12 @@ describe('createRoom', () => {
     stubFetch({ ok: false, json: () => Promise.resolve({}) })
 
     await expect(createRoom()).rejects.toThrow('Could not create a room')
+  })
+
+  it('asks the person to wait when the server has had too many requests', async () => {
+    stubFetch({ ok: false, status: 429, json: () => Promise.resolve({}) })
+
+    await expect(createRoom()).rejects.toThrow('Too many tries')
   })
 
   it('throws when the response shape is unexpected', async () => {
