@@ -17,6 +17,26 @@ The target is under 200 ms from someone moving to their avatar moving on the oth
 The network figure is half of WebRTC's round trip, so it is only right if both directions take about
 the same time. It is one reading, not an average, so watch it for a few seconds.
 
+## Delay, PC and phone (2 January 2027)
+
+A call on the live site, read from the `debug` numbers. It connected directly, without the relay. The
+PC was plugged in and used a second device's hotspot, so its side of the call went over mobile data.
+
+| Movement from | Seen on | Tracking | Network, one way | Playback wait | Smoothing | Total      |
+| ------------- | ------- | -------- | ---------------- | ------------- | --------- | ---------- |
+| PC            | Phone   | 135 ms   | 88 ms            | 100 ms        | 25 ms     | **348 ms** |
+| Phone         | PC      | 31 ms    | 142 ms           | 100 ms        | 25 ms     | **298 ms** |
+
+Both are over the 200 ms target, and the camera and screen add a little more. Nothing was filmed, so
+the totals are added up rather than measured.
+
+- **The PC tracks slowly.** At 135 ms for each detection it can send about 7 updates a second. It took
+  60 ms in the December prototype below.
+- **The network is slow for a direct call.** The two network figures come from the same connection, a
+  moment apart, so the difference shows how much it varies.
+- **Playback wait is at its limit** (`MAX_WAIT_MS`) on both sides, because updates arrive far apart or
+  unevenly.
+
 ## Live call, PC and iPhone (28 December 2026)
 
 A call on https://holo-call.onrender.com between a Windows PC (Intel Iris Plus graphics) and an
