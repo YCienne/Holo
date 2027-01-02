@@ -1,5 +1,6 @@
 import ipaddress
 import logging
+import math
 import os
 from collections import Counter
 from time import monotonic
@@ -33,8 +34,8 @@ def client_address(request: Request) -> str:
 class RateLimit:
     """Refuses an address that makes more than `limit` requests in a minute.
 
-    Used as a FastAPI dependency. The counts are only in memory, and are all
-    forgotten when the next minute starts, so they can't pile up.
+    Used as a FastAPI dependency. The counts are only in memory. The first
+    request after a minute is up clears them all, so they can't pile up.
     """
 
     def __init__(self, limit: int) -> None:
@@ -46,8 +47,10 @@ class RateLimit:
         self._window_start = monotonic()
 
     async def __call__(self, request: Request) -> None:
-        if monotonic() - self._window_start >= WINDOW_SECONDS:
+        elapsed = monotonic() - self._window_start
+        if elapsed >= WINDOW_SECONDS:
             self.clear()
+            elapsed = 0
         address = client_address(request)
         self._counts[address] += 1
         if self._counts[address] > self.limit:
@@ -57,7 +60,7 @@ class RateLimit:
             raise HTTPException(
                 status_code=429,
                 detail="Too many requests",
-                headers={"Retry-After": str(WINDOW_SECONDS)},
+                headers={"Retry-After": str(math.ceil(WINDOW_SECONDS - elapsed))},
             )
 
 

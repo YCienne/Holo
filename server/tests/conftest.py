@@ -12,6 +12,6 @@ def reset_rooms():
 
 
 @pytest.fixture(autouse=True)
-def reset_rate_limits():
+def reset_rate_limits() -> None:
     for limit in (create_room_limit, find_room_limit, ice_config_limit):
         limit.clear()
